@@ -333,6 +333,9 @@ document.addEventListener("DOMContentLoaded", function () {
     NewMeeting: "fas fa-plus-circle",
     FollowupMeetings: "fas fa-tasks",
     MeetingsLog: "fas fa-clipboard-list",
+    NewFieldChecklist: "fas fa-camera",
+    OpenFieldChecklists: "fas fa-tasks",
+    FieldChecklistsLog: "fas fa-folder-open",
   };
   const sectionNames = {
     Dashboard: "لوحة التحكم",
@@ -383,6 +386,9 @@ document.addEventListener("DOMContentLoaded", function () {
     NewMeeting: "تسجيل اجتماع جديد",
     FollowupMeetings: "متابعة البنود المفتوحة",
     MeetingsLog: "سجل الاجتماعات",
+    NewFieldChecklist: "تسجيل فحص ميداني",
+    OpenFieldChecklists: "متابعة ملاحظات الفحوصات",
+    FieldChecklistsLog: "سجل الفحوصات الميدانية",
   };
 
   // (معدل) هيكل القائمة الجانبية (روابط مباشرة للفردي، وقوائم للمجموعات)
@@ -441,6 +447,12 @@ document.addEventListener("DOMContentLoaded", function () {
       title: "نظام التقييم (KPIs)",
       icon: "fas fa-chart-line",
       children: ["KpiEvaluation", "MonitorKPIs", "ContractorEvaluation"],
+    },
+    {
+      type: "group",
+      title: "الفحوصات الميدانية",
+      icon: "fas fa-clipboard-check",
+      children: ["NewFieldChecklist", "OpenFieldChecklists", "FieldChecklistsLog"],
     },
     {
       type: "group",
@@ -876,6 +888,9 @@ document.addEventListener("DOMContentLoaded", function () {
       if (sectionId === "FollowupMeetings") window.loadOpenMeetingActions();
       if (sectionId === "MeetingsLog") window.initMeetingsLogPage();
       if (sectionId === "AwardsManagement") window.initAwardsManagementPage();
+      if (sectionId === "NewFieldChecklist") window.initNewFieldChecklistPage();
+      if (sectionId === "OpenFieldChecklists") window.loadOpenFieldChecklists();
+      if (sectionId === "FieldChecklistsLog") window.initFieldChecklistsLogPage();
       if (sectionId === "StoreApprovals") window.loadStoreRequests();
       if (sectionId === "MyObservations") loadMyOpenObservations();
       if (sectionId === "ClosePermit") loadOpenPermits();
@@ -1433,50 +1448,7 @@ document.addEventListener("DOMContentLoaded", function () {
         (monitorProjectFilter.innerHTML += `<option value="${p}">${p}</option>`),
     );
   }
-  // تحديث جدول المتابعة (Monitor Observations Table)
-  // 1. تحديث جدول المتابعة (Monitor Observations Table) - تأكيد وجود المصدر
-  function renderMonitorTable(data, container) {
-    if (!data || data.length === 0) {
-      container.innerHTML = '<p style="text-align:center;">لا توجد نتائج.</p>';
-      return;
-    }
-
-    let html = `<table class="results-table">
-          <thead>
-              <tr>
-                  <th>الكود</th>
-                  <th>التاريخ</th>
-                  <th>المسجل</th>
-                  <th>المشروع</th>
-                  <th>مصدر الملاحظة</th> <th>الوصف</th>
-                  <th>الحالة</th>
-              </tr>
-          </thead>
-          <tbody>`;
-
-    data.forEach((row) => {
-      let dateDisplay = row.date;
-      try {
-        const d = new Date(row.date);
-        if (!isNaN(d.getTime())) {
-          dateDisplay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        }
-      } catch (e) {}
-
-      html += `<tr>
-              <td style="white-space:nowrap;"><strong>${row.id}</strong></td>
-              <td style="white-space:nowrap;">${dateDisplay}</td>
-              <td style="color:#0056b3; font-weight:500;">${row.issuer || "-"}</td>
-              <td>${row.project}</td>
-
-              <td style="font-weight:bold;">${row.source || "-"}</td> <td class="desc-cell">${row.desc}</td>
-              <td><span class="badge ${row.status === "Open" ? "bg-danger" : "bg-success"}">${row.status}</span></td>
-          </tr>`;
-    });
-
-    html += `</tbody></table>`;
-    container.innerHTML = html;
-  }
+  
   async function performSearch() {
     if (!currentUser || !monitorProjectFilter /*...etc*/) return;
     const f = {
@@ -3340,7 +3312,48 @@ document.addEventListener("DOMContentLoaded", function () {
       r.addEventListener("change", toggleObsContractor),
     );
   }
+// 4. جدول سجل تقارير الخطر المستقل (Hazards)
+  function renderHazardsTable(data, container) {
+    if (!data || data.length === 0) {
+      container.innerHTML = '<p style="text-align:center;">لا توجد نتائج.</p>';
+      return;
+    }
 
+    let html = `<table class="results-table">
+          <thead>
+              <tr>
+                  <th>الكود</th>
+                  <th>التاريخ</th>
+                  <th>المسجل</th>
+                  <th>المشروع</th>
+                  <th>الوصف</th>
+                  <th>الحالة</th>
+              </tr>
+          </thead>
+          <tbody>`;
+
+    data.forEach((row) => {
+      let dateDisplay = row.date || "-";
+      if (String(dateDisplay).includes("T")) {
+        const d = new Date(dateDisplay);
+        if (!isNaN(d.getTime())) {
+          dateDisplay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        }
+      }
+
+      html += `<tr>
+              <td style="white-space:nowrap;"><strong>${row.id}</strong></td>
+              <td style="white-space:nowrap;">${dateDisplay}</td>
+              <td style="color:#0056b3; font-weight:500;">${row.issuer || "-"}</td>
+              <td>${row.project}</td>
+              <td class="desc-cell">${row.desc}</td>
+              <td><span class="badge ${row.status === "Open" ? "bg-danger" : "bg-success"}">${row.status}</span></td>
+          </tr>`;
+    });
+
+    html += `</tbody></table>`;
+    container.innerHTML = html;
+  }
   // =================================================================
   // --- (جديد) وحدة متابعة وإغلاق الملاحظات ---
   // =================================================================
@@ -3819,12 +3832,11 @@ document.addEventListener("DOMContentLoaded", function () {
       initialData.projects.forEach((p) => selectEl.add(new Option(p, p)));
     }
   }
-
-  // 1. منطق بحث الملاحظات
+// 1. منطق بحث الملاحظات
   async function searchObservations() {
     monObsTable.innerHTML = "جاري البحث...";
-    // تصفير الإحصائيات قبل البحث
-    document.getElementById("obs-stats-summary").style.display = "none";
+    const statsEl = document.getElementById("obs-stats-summary");
+    if (statsEl) statsEl.style.display = "none";
 
     const filters = {
       project: monObsProject.value,
@@ -3839,19 +3851,17 @@ document.addEventListener("DOMContentLoaded", function () {
         userInfo: currentUser,
       });
 
-      // رسم الجدول
-      renderMonitorTable(r.data, monObsTable);
+      renderObservationsTable(r.data, monObsTable);
 
-      // حساب الإحصائيات (السطر الجديد)
-      if (r.data && r.data.length > 0) {
+      if (r.data && r.data.length > 0 && typeof window.calculateObservationStats === "function") {
         window.calculateObservationStats(r.data);
       }
     } catch (e) {
-      monObsTable.innerHTML = e.message;
+      monObsTable.innerHTML = `<p class="error-message" style="display:block;">${e.message}</p>`;
     }
   }
 
-  // 2. منطق بحث المخ طر
+  // 2. منطق بحث تقارير الخطر (مفصول تماماً عن الملاحظات)
   async function searchHazards() {
     monHazTable.innerHTML = "جاري البحث...";
     const filters = {
@@ -3866,14 +3876,19 @@ document.addEventListener("DOMContentLoaded", function () {
         filters: filters,
         userInfo: currentUser,
       });
-      renderMonitorTable(r.data, monHazTable);
+      renderHazardsTable(r.data, monHazTable);
     } catch (e) {
-      monHazTable.innerHTML = e.message;
+      monHazTable.innerHTML = `<p class="error-message" style="display:block;">${e.message}</p>`;
     }
   }
-  function renderMonitorTable(data, container) {
-    window._lastMonObsData = data || []; // حفظ البيانات لتصدير الإكسيل
-    window.updateToursAndAuditsStats(data);
+
+  // 3. جدول سجل الملاحظات (مع عمود مستقل لعرض الصورة + زر Excel للجولات)
+  function renderObservationsTable(data, container) {
+    window._lastMonObsData = data || [];
+    if (typeof window.updateToursAndAuditsStats === "function") {
+      window.updateToursAndAuditsStats(data || []);
+    }
+
     if (!data || data.length === 0) {
       container.innerHTML = '<p style="text-align:center;">لا توجد نتائج.</p>';
       return;
@@ -3889,21 +3904,21 @@ document.addEventListener("DOMContentLoaded", function () {
                   <th>المشروع</th>
                   <th>مصدر الملاحظة</th>
                   <th>الوصف</th>
+                  <th>الصورة</th>
                   <th>الحالة</th>
               </tr>
           </thead>
           <tbody>`;
 
-    data.forEach((row) => {
-      let dateDisplay = row.date;
-      try {
-        const d = new Date(row.date);
+    data.forEach((row, idx) => {
+      let dateDisplay = row.date || "-";
+      if (String(dateDisplay).includes("T")) {
+        const d = new Date(dateDisplay);
         if (!isNaN(d.getTime())) {
           dateDisplay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
         }
-      } catch (e) {}
+      }
 
-      // استخراج كود الجولة الموحد من العمود الجديد أو من السريال المركب
       let sessionCode = row.sessionId || "-";
       const idStr = String(row.id || "");
       if (
@@ -3915,7 +3930,6 @@ document.addEventListener("DOMContentLoaded", function () {
         sessionCode = idStr.split("-").slice(0, 3).join("-");
       }
 
-      // إظهار زر الإكسيل إذا كان الكود WWD/MST أو كان مصدر الملاحظة جولة أسبوعية/شهرية
       const isTour =
         sessionCode.startsWith("WWD-") ||
         sessionCode.startsWith("MST-") ||
@@ -3924,12 +3938,20 @@ document.addEventListener("DOMContentLoaded", function () {
 
       const targetKey = sessionCode !== "-" ? sessionCode : idStr;
 
-     const excelTourBtn = isTour
-        ? `<button type="button" onclick="window.openTourExcelExportModal('${targetKey}', window._lastMonObsData)" title="تحميل تقرير الجولة بالصور (Excel)"
+      const excelTourBtn = isTour
+        ? `<button type="button" onclick="window.downloadTourExcelDirect('${targetKey}', window._lastMonObsData)" title="تحميل تقرير الجولة كامل بالصور (Excel)"
              style="display:inline-flex; align-items:center; gap:4px; background:#1D6F42 !important; color:#fff !important; border:none !important; border-radius:6px !important; padding:4px 9px !important; font-size:0.78rem !important; font-weight:700; cursor:pointer; width:auto !important; height:auto !important; line-height:1.2; box-shadow:0 1px 3px rgba(0,0,0,0.15);">
              <i class="fas fa-file-excel"></i> Excel
            </button>`
         : "";
+
+      const photoUrl = String(row.photoUrl || "").trim();
+      const photoCell = photoUrl
+        ? `<button type="button" onclick="window.openChecklistPhotosModal([window._lastMonObsData[${idx}].photoUrl], 'صورة الملاحظة: ' + window._lastMonObsData[${idx}].id)"
+             style="display:inline-flex; align-items:center; gap:5px; background:#0056b3 !important; color:#fff !important; border:none !important; border-radius:6px !important; padding:5px 10px !important; font-size:0.8rem !important; font-weight:700; cursor:pointer; width:auto !important; height:auto !important; white-space:nowrap;">
+             <i class="fas fa-image"></i> عرض الصورة
+           </button>`
+        : `<span style="color:#999;">-</span>`;
 
       html += `<tr>
               <td style="white-space:nowrap;"><strong>${row.id}</strong></td>
@@ -3944,6 +3966,7 @@ document.addEventListener("DOMContentLoaded", function () {
               <td>${row.project}</td>
               <td style="font-weight:bold;">${row.source || "-"}</td>
               <td class="desc-cell">${row.desc}</td>
+              <td style="text-align:center; white-space:nowrap;">${photoCell}</td>
               <td><span class="badge ${row.status === "Open" ? "bg-danger" : "bg-success"}">${row.status}</span></td>
           </tr>`;
     });
@@ -14411,13 +14434,17 @@ window.addObservationToTourBasket = function () {
 
   if (!project || !source) {
     alert("الرجاء اختيار المشروع ونوع الجولة أولاً.");
-    return;
+    return false;
   }
   if (!locationDetail || !type || !hazard || !description) {
     alert(
       "الرجاء إكمال بيانات الملاحظة (المكان، النوع، الخطر، الوصف) قبل إضافتها للجولة.",
     );
-    return;
+    return false;
+  }
+  if (!window._currentObsPhotoBase64) {
+    alert("الرجاء التقاط أو اختيار صورة للملاحظة قبل إضافتها للجولة.");
+    return false;
   }
 
   let companyName = "السويدي";
@@ -14425,12 +14452,12 @@ window.addObservationToTourBasket = function () {
     companyName = contractorSelect ? contractorSelect.value : "";
     if (!companyName) {
       alert("الرجاء اختيار اسم المقاول.");
-      return;
+      return false;
     }
   }
 
   // سحب الإجراء المكتوب في الخانة تلقائياً لو المستخدم لم يضغط على (+)
-  if (!window.collectPendingActionIfAny()) return;
+  if (!window.collectPendingActionIfAny()) return false;
 
   window.currentTourObservations.push({
     locationDetail: locationDetail,
@@ -14440,15 +14467,184 @@ window.addObservationToTourBasket = function () {
     responsibility: responsibility,
     companyName: companyName,
     actions: [...window.customObsActionsCart],
+    photoBase64: window._currentObsPhotoBase64,
   });
 
-  // تفريغ الحقول لإدخال الملاحظة التالية في الجولة
+  // تفريغ الحقول والصورة لإدخال الملاحظة التالية في الجولة
   document.getElementById("obs-location-detail").value = "";
   document.getElementById("obs-type").value = "";
   document.getElementById("obs-desc").value = "";
   window.customObsActionsCart = [];
+  if (typeof window.clearObsPhoto === "function") window.clearObsPhoto();
   window.renderCustomObsActions();
   window.renderTourBasketUI();
+  return true;
+};
+
+// 5. حفظ الملاحظة الفردية أو الجولة المجمعة (مع رفع الصور تلقائياً لدرايف 5 تيرا)
+window.handleCustomObsSubmit = async function (e) {
+  if (e) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+
+  if (window.isSubmittingObs) return;
+
+  const source = document.getElementById("obs-source").value;
+  const project = document.getElementById("obs-project").value;
+  const saveBtn = document.getElementById("obs-save-btn");
+  const saveMsg = document.getElementById("obs-save-msg");
+
+  if (source === "Internal Audit") return;
+
+  const isTourMode =
+    source === "Weekly Walk Down" || source === "Monthly Site Tour";
+
+  // [حالة 1]: حفظ جولة مجمعة (Weekly Walk Down / Monthly Site Tour)
+  if (isTourMode) {
+    const locVal = document.getElementById("obs-location-detail")?.value.trim();
+    const descVal = document.getElementById("obs-desc")?.value.trim();
+    if (locVal && descVal) {
+      const added = window.addObservationToTourBasket();
+      if (!added) return;
+    }
+
+    if (window.currentTourObservations.length === 0) {
+      alert("سلة الجولة فارغة! أضف ملاحظة واحدة على الأقل.");
+      return;
+    }
+
+    window.isSubmittingObs = true;
+    saveBtn.disabled = true;
+
+    try {
+      // 1. رفع صور ملاحظات الجولة واحدة تلو الأخرى لدرايف 5 تيرا
+      const totalItems = window.currentTourObservations.length;
+      for (let i = 0; i < totalItems; i++) {
+        const item = window.currentTourObservations[i];
+        if (item.photoBase64 && !item.photoUrl) {
+          const progressText = `جاري رفع صورة الملاحظة (${i + 1} من ${totalItems})...`;
+          saveBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${progressText}`;
+          window.showLoader(progressText);
+
+          const uploadedUrl = await window.uploadObsPhotoToDrive(
+            item.photoBase64,
+            `TOUR_${Date.now()}_${i + 1}`,
+          );
+          if (!uploadedUrl) {
+            throw new Error(`فشل رفع صورة الملاحظة رقم ${i + 1}، حاول مرة أخرى.`);
+          }
+          item.photoUrl = uploadedUrl;
+          delete item.photoBase64;
+        }
+      }
+
+      // 2. حفظ الجولة في الشيت بعد تجهيز روابط الصور
+      saveBtn.innerHTML =
+        '<i class="fas fa-spinner fa-spin"></i> جاري حفظ بيانات الجولة...';
+      window.showLoader("جاري حفظ الجولة...");
+
+      const r = await window.callApi("saveBatchTourObservations", {
+        tourData: {
+          project: project,
+          source: source,
+          items: window.currentTourObservations,
+          attendees: window.obsTourAttendees || window.currentTourAttendees || [],
+        },
+        userInfo: currentUser,
+      });
+
+      window.showMessage(saveMsg, r.message, true);
+      window.currentTourObservations = [];
+      if (typeof window.clearObsPhoto === "function") window.clearObsPhoto();
+      window.renderTourBasketUI();
+      document.getElementById("obs-form").reset();
+      window.initObservationPageFixed();
+    } catch (err) {
+      alert("خطأ: " + err.message);
+    } finally {
+      window.hideLoader();
+      window.isSubmittingObs = false;
+      saveBtn.disabled = false;
+      window.handleObsSourceModeChange();
+    }
+    return;
+  }
+
+  // [حالة 2]: حفظ ملاحظة فردية (Random / Daily / Equipment)
+  if (!window._currentObsPhotoBase64) {
+    alert("الرجاء التقاط أو اختيار صورة للملاحظة قبل الحفظ.");
+    return;
+  }
+
+  if (!window.collectPendingActionIfAny()) return;
+
+  const data = {
+    project: project,
+    locationDetail: document.getElementById("obs-location-detail").value,
+    source: source,
+    type: document.getElementById("obs-type").value,
+    hazard: document.getElementById("obs-hazard").value,
+    description: document.getElementById("obs-desc").value,
+    responsibility: document.querySelector('input[name="obs-resp"]:checked')
+      .value,
+    actions: window.customObsActionsCart,
+  };
+
+  if (data.responsibility === "مقاول") {
+    data.companyName = document.getElementById("obs-contractor-select").value;
+    if (!data.companyName) {
+      alert("اختر المقاول");
+      return;
+    }
+  } else {
+    data.companyName = "السويدي";
+  }
+
+  if (data.actions.length === 0) {
+    if (!confirm("لم تضف أي إجراءات تصحيحية. هل تريد الحفظ بدون إجراءات؟"))
+      return;
+  }
+
+  window.isSubmittingObs = true;
+  saveBtn.disabled = true;
+
+  try {
+    // 1. رفع صورة الملاحظة لدرايف 5 تيرا
+    saveBtn.innerHTML =
+      '<i class="fas fa-spinner fa-spin"></i> جاري رفع صورة الملاحظة...';
+    window.showLoader("جاري رفع صورة الملاحظة...");
+
+    const photoUrl = await window.uploadObsPhotoToDrive(
+      window._currentObsPhotoBase64,
+      `OBS_${Date.now()}`,
+    );
+    if (!photoUrl) {
+      throw new Error("فشل رفع صورة الملاحظة، يرجى المحاولة مرة أخرى.");
+    }
+    data.photoUrl = photoUrl;
+
+    // 2. حفظ بيانات الملاحظة مع رابط الصورة
+    saveBtn.innerHTML =
+      '<i class="fas fa-spinner fa-spin"></i> جاري حفظ الملاحظة...';
+    window.showLoader("جاري حفظ الملاحظة...");
+
+    const r = await window.callApi("saveObservationFull", {
+      obsData: data,
+      userInfo: currentUser,
+    });
+    window.showMessage(saveMsg, r.message, true);
+    if (typeof window.clearObsPhoto === "function") window.clearObsPhoto();
+    document.getElementById("obs-form").reset();
+    window.initObservationPageFixed();
+  } catch (err) {
+    alert("خطأ: " + err.message);
+  } finally {
+    window.hideLoader();
+    window.isSubmittingObs = false;
+    saveBtn.disabled = false;
+    saveBtn.innerHTML = '<i class="fas fa-save"></i> حفظ الملاحظة';
+  }
 };
 
 window.renderTourBasketUI = function () {
@@ -14492,117 +14688,6 @@ window.removeTourBasketItem = function (idx) {
   window.renderTourBasketUI();
 };
 
-// 5. حفظ الملاحظة الفردية أو الجولة المجمعة (مع منع الحفظ المزدوج نهائياً)
-window.handleCustomObsSubmit = async function (e) {
-  if (e) {
-    e.preventDefault();
-    e.stopImmediatePropagation(); // يمنع الكود القديم في app.js من الاشتغال والحفظ مرة ثانية!
-  }
-
-  if (window.isSubmittingObs) return; // حماية إضافية ضد الضغط المزدوج
-
-  const source = document.getElementById("obs-source").value;
-  const project = document.getElementById("obs-project").value;
-  const saveBtn = document.getElementById("obs-save-btn");
-  const saveMsg = document.getElementById("obs-save-msg");
-
-  if (source === "Internal Audit") return;
-
-  const isTourMode =
-    source === "Weekly Walk Down" || source === "Monthly Site Tour";
-
-  // [حالة 1]: حفظ جولة مجمعة
-  if (isTourMode) {
-    // لو المستخدم كتب ملاحظة في الخانات وضغط "حفظ الجولة" مباشرة دون أن يضغط الزر الأزرق، نضمها له تلقائياً!
-    const locVal = document.getElementById("obs-location-detail")?.value.trim();
-    const descVal = document.getElementById("obs-desc")?.value.trim();
-    if (locVal && descVal) {
-      window.addObservationToTourBasket();
-    }
-
-    if (window.currentTourObservations.length === 0) {
-      alert("سلة الجولة فارغة! أضف ملاحظة واحدة على الأقل.");
-      return;
-    }
-
-    window.isSubmittingObs = true;
-    saveBtn.disabled = true;
-    saveBtn.innerHTML =
-      '<i class="fas fa-spinner fa-spin"></i> جاري حفظ الجولة...';
-
-    try {
-      const r = await window.callApi("saveBatchTourObservations", {
-        tourData: {
-          project: project,
-          source: source,
-          items: window.currentTourObservations,
-        },
-        userInfo: currentUser,
-      });
-      window.showMessage(saveMsg, r.message, true);
-      window.currentTourObservations = [];
-      window.renderTourBasketUI();
-      document.getElementById("obs-form").reset();
-      window.initObservationPageFixed();
-    } catch (err) {
-      alert("خطأ: " + err.message);
-    } finally {
-      window.isSubmittingObs = false;
-      saveBtn.disabled = false;
-      window.handleObsSourceModeChange();
-    }
-    return;
-  }
-
-  // [حالة 2]: حفظ ملاحظة فردية عادية
-  if (!window.collectPendingActionIfAny()) return;
-
-  const data = {
-    project: project,
-    locationDetail: document.getElementById("obs-location-detail").value,
-    source: source,
-    type: document.getElementById("obs-type").value,
-    hazard: document.getElementById("obs-hazard").value,
-    description: document.getElementById("obs-desc").value,
-    responsibility: document.querySelector('input[name="obs-resp"]:checked')
-      .value,
-    actions: window.customObsActionsCart,
-  };
-
-  if (data.responsibility === "مقاول") {
-    data.companyName = document.getElementById("obs-contractor-select").value;
-    if (!data.companyName) {
-      alert("اختر المقاول");
-      return;
-    }
-  } else {
-    data.companyName = "السويدي";
-  }
-
-  if (data.actions.length === 0) {
-    if (!confirm("لم تضف أي إجراءات تصحيحية. هل تريد الحفظ بدون إجراءات؟"))
-      return;
-  }
-
-  window.isSubmittingObs = true;
-  saveBtn.disabled = true;
-  saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الحفظ...';
-  try {
-    const r = await window.callApi("saveObservationFull", {
-      obsData: data,
-      userInfo: currentUser,
-    });
-    window.showMessage(saveMsg, r.message, true);
-    document.getElementById("obs-form").reset();
-    window.initObservationPageFixed();
-  } catch (err) {
-    alert("خطأ: " + err.message);
-  } finally {
-    window.isSubmittingObs = false;
-    saveBtn.disabled = false;
-    saveBtn.innerHTML = '<i class="fas fa-save"></i> حفظ الملاحظة';
-  }
-};
 // =================================================================
 // --- محرك حساب الجولات والأوديت التلقائي (يعمل مع البحث تلقائياً) ---
 // =================================================================
@@ -14689,7 +14774,7 @@ window.updateToursAndAuditsStats = function (observationsData) {
 };
 
 function renderMonitorTable(data, container) {
-    window._lastMonObsData = data || []; // حفظ البيانات لاستخدامها في تصدير الإكسيل
+    window._lastMonObsData = data || [];
     window.updateToursAndAuditsStats(data);
     if (!data || data.length === 0) {
       container.innerHTML = '<p style="text-align:center;">لا توجد نتائج.</p>';
@@ -14720,7 +14805,6 @@ function renderMonitorTable(data, container) {
         }
       } catch (e) {}
 
-      // استخراج كود الجولة الموحد من العمود الجديد أو من السريال المركب (مثل WWD-20261016-01)
       let sessionCode = row.sessionId || "-";
       const idStr = String(row.id || "");
       if (
@@ -14732,17 +14816,35 @@ function renderMonitorTable(data, container) {
         sessionCode = idStr.split("-").slice(0, 3).join("-");
       }
 
-      // زر تحميل تقرير الجولة بالصور (يظهر فقط مع WWD و MST)
-      const excelTourBtn =
-        sessionCode.startsWith("WWD-") || sessionCode.startsWith("MST-")
-          ? `<button type="button" class="btn-small" style="background:#28a745; color:#fff; margin-right:5px;" onclick="window.openTourExcelExportModal('${sessionCode}', window._lastMonObsData)" title="تحميل تقرير الجولة بالصور (Excel)"><i class="fas fa-file-excel"></i></button>`
-          : "";
+      const isTour =
+        sessionCode.startsWith("WWD-") ||
+        sessionCode.startsWith("MST-") ||
+        row.source === "Weekly Walk Down" ||
+        row.source === "Monthly Site Tour";
+
+      const targetKey = sessionCode !== "-" ? sessionCode : idStr;
+
+      const excelTourBtn = isTour
+        ? `<button type="button" onclick="window.downloadTourExcelDirect('${targetKey}', window._lastMonObsData)" title="تحميل تقرير الجولة كامل بالصور (Excel)"
+             style="display:inline-flex; align-items:center; gap:4px; background:#1D6F42 !important; color:#fff !important; border:none !important; border-radius:6px !important; padding:4px 9px !important; font-size:0.78rem !important; font-weight:700; cursor:pointer; width:auto !important; height:auto !important; line-height:1.2; box-shadow:0 1px 3px rgba(0,0,0,0.15);">
+             <i class="fas fa-file-excel"></i> Excel
+           </button>`
+        : "";
+
+      const viewPhotoBtn = row.photoUrl
+        ? `<button type="button" onclick="window.openChecklistPhotosModal(['${row.photoUrl}'], 'صورة الملاحظة: ${row.id}')" title="عرض صورة الملاحظة"
+             style="display:inline-flex; align-items:center; background:#0056b3 !important; color:#fff !important; border:none !important; border-radius:6px !important; padding:4px 7px !important; font-size:0.78rem !important; cursor:pointer; width:auto !important; height:auto !important; margin-right:4px;">
+             <i class="fas fa-image"></i>
+           </button>`
+        : "";
 
       html += `<tr>
-              <td style="white-space:nowrap;"><strong>${row.id}</strong></td>
+              <td style="white-space:nowrap;"><strong>${row.id}</strong> ${viewPhotoBtn}</td>
               <td style="white-space:nowrap;">
-                <span class="badge" style="background:#e9ecef; color:#0056b3; font-weight:bold;">${sessionCode}</span>
-                ${excelTourBtn}
+                <div style="display:inline-flex; align-items:center; gap:6px;">
+                  <span class="badge" style="background:#e9ecef; color:#0056b3; font-weight:bold;">${sessionCode}</span>
+                  ${excelTourBtn}
+                </div>
               </td>
               <td style="white-space:nowrap;">${dateDisplay}</td>
               <td style="color:#0056b3; font-weight:500;">${row.issuer || "-"}</td>
@@ -17706,14 +17808,85 @@ document.addEventListener("click", function (e) {
   }
 })();
 // =================================================================
-// --- محرك تصدير تقارير الجولات (Weekly Walk Down / Monthly Site Tour) إلى Excel بالصور ---
+// --- محرك صور الملاحظات + التصدير المباشر لتقرير الجولة إلى Excel بالصور ---
 // =================================================================
 (function () {
-  window._tourExportCurrentData = null;
-  window._tourExportPhotos = {}; // { rowIndex: { base64, ext } }
+  window._currentObsPhotoBase64 = "";
 
-  // 1. فتح نافذة إضافة الصور قبل تحميل الإكسيل
-  window.openTourExcelExportModal = function (sessionId, allRowsData) {
+  function compressObsImage(file, maxDim = 1200, quality = 0.65) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const base64 = canvas.toDataURL("image/jpeg", quality);
+          const compKB = Math.round((base64.length * 3) / 4 / 1024);
+          resolve({ base64, compKB });
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  window.handleObsPhotoSelect = async function (inputEl) {
+    const file = inputEl.files && inputEl.files[0];
+    const prev = document.getElementById("obs-photo-preview");
+    if (!file || !prev) return;
+
+    prev.innerHTML = '<small style="color:#0056b3;"><i class="fas fa-spinner fa-spin"></i> جاري ضغط الصورة...</small>';
+    try {
+      const { base64, compKB } = await compressObsImage(file, 1200, 0.65);
+      window._currentObsPhotoBase64 = base64;
+      prev.innerHTML = `
+        <div style="display:inline-flex; flex-direction:column; align-items:center; gap:6px; background:#fff; padding:8px; border:1px solid #ddd; border-radius:8px;">
+          <img src="${base64}" style="max-width:160px; max-height:130px; object-fit:cover; border-radius:6px;" />
+          <small style="color:#166534; font-weight:bold;">جاهزة للرفع (${compKB} KB)</small>
+          <button type="button" onclick="window.clearObsPhoto()"
+                  style="background:#dc3545; color:#fff; border:none; padding:3px 10px; border-radius:5px; font-size:0.78rem; cursor:pointer;">
+            <i class="fas fa-trash"></i> إزالة الصورة
+          </button>
+        </div>`;
+    } catch (e) {
+      window._currentObsPhotoBase64 = "";
+      prev.innerHTML = '<small style="color:red;">فشل قراءة الصورة.</small>';
+    }
+  };
+
+  window.clearObsPhoto = function () {
+    window._currentObsPhotoBase64 = "";
+    const inp = document.getElementById("obs-photo-input");
+    const prev = document.getElementById("obs-photo-preview");
+    if (inp) inp.value = "";
+    if (prev) prev.innerHTML = "";
+  };
+
+  window.uploadObsPhotoToDrive = async function (base64, prefix) {
+    if (!base64) return "";
+    const res = await window.callApi("uploadObservationPhoto", { base64, prefix }, true);
+    return res && res.status === "success" ? res.url : "";
+  };
+
+  window.downloadTourExcelDirect = async function (sessionId, allRowsData) {
+    if (typeof ExcelJS === "undefined") {
+      alert("مكتبة ExcelJS غير محملة في index.html.");
+      return;
+    }
+
     const rows = (allRowsData || []).filter(
       (r) => String(r.sessionId || r.id || "").startsWith(sessionId)
     );
@@ -17722,96 +17895,11 @@ document.addEventListener("click", function (e) {
       return;
     }
 
-    window._tourExportCurrentData = { sessionId, rows };
-    window._tourExportPhotos = {};
-
-    let oldModal = document.getElementById("tour-excel-export-modal");
-    if (oldModal) oldModal.remove();
-
-    const first = rows[0];
-    const itemsHtml = rows
-      .map(
-        (r, i) => `
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:8px; background:#fff;">
-            <div style="flex:1; text-align:right;">
-              <div style="font-weight:bold; color:#c8102e; font-size:0.9rem;">#${i + 1} - ${r.id} (${r.type || "-"})</div>
-              <div style="font-size:0.86rem; color:#333; margin-top:3px;">${r.desc || r.description || "-"}</div>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <img id="tour-photo-prev-${i}" style="display:none; width:48px; height:48px; object-fit:cover; border-radius:6px; border:1px solid #ccc;" />
-              <label style="background:#2c2a29; color:#fff; padding:7px 12px; border-radius:6px; cursor:pointer; font-size:0.82rem; font-weight:bold; white-space:nowrap;">
-                <i class="fas fa-camera"></i> صورة
-                <input type="file" accept="image/png, image/jpeg" style="display:none;" onchange="window.handleTourPhotoSelect(${i}, this)" />
-              </label>
-            </div>
-          </div>
-        `
-      )
-      .join("");
-
-    const modalHtml = `
-      <div id="tour-excel-export-modal" onclick="if(event.target===this) this.remove()"
-           style="display:flex; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:99999; align-items:center; justify-content:center; padding:15px; box-sizing:border-box; direction:rtl;">
-        <div style="background:#f8fafc; width:100%; max-width:650px; border-radius:12px; padding:20px; max-height:88vh; display:flex; flex-direction:column; box-shadow:0 10px 30px rgba(0,0,0,0.25);">
-          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">
-            <h3 style="margin:0; color:#c8102e; font-size:1.1rem;">
-              <i class="fas fa-file-excel" style="color:#28a745;"></i> تجهيز تقرير الجولة (${sessionId})
-            </h3>
-            <span onclick="document.getElementById('tour-excel-export-modal').remove()" style="cursor:pointer; font-size:1.5rem; color:#666; font-weight:bold;">&times;</span>
-          </div>
-
-          <p style="margin:0 0 12px 0; font-size:0.86rem; color:#475569;">
-            المشروع: <strong>${first.project || "-"}</strong> | أضف صور الملاحظات (اختياري) ثم اضغط تحميل، وسيتم إدراجها تلقائياً داخل ملف الإكسيل بدون رفعها للسيرفر.
-          </p>
-
-          <div style="overflow-y:auto; flex:1; padding-left:4px; margin-bottom:14px;">
-            ${itemsHtml}
-          </div>
-
-          <button type="button" id="btn-generate-tour-xlsx" onclick="window.generateTourExcelFile()"
-                  style="width:100%; background:#28a745; color:#fff; border:none; padding:12px; border-radius:8px; font-weight:bold; font-size:1rem; cursor:pointer; font-family:inherit;">
-            <i class="fas fa-download"></i> تحميل ملف الإكسيل جاهز للإيميل (.xlsx)
-          </button>
-        </div>
-      </div>
-    `;
-    document.body.insertAdjacentHTML("beforeend", modalHtml);
-  };
-
-  // 2. قراءة الصورة من جهاز المستخدم وتحويلها لـ Base64 في الذاكرة فقط
-  window.handleTourPhotoSelect = function (idx, inputEl) {
-    const file = inputEl.files && inputEl.files[0];
-    if (!file) return;
-    const ext = file.type === "image/png" ? "png" : "jpeg";
-    const reader = new FileReader();
-    reader.onload = function (e) {
-      window._tourExportPhotos[idx] = { base64: e.target.result, ext };
-      const prev = document.getElementById(`tour-photo-prev-${idx}`);
-      if (prev) {
-        prev.src = e.target.result;
-        prev.style.display = "block";
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  // 3. تعبئة القالب (HSE_Site_Tour_Report_Template.xlsx) وتنزيله
-  window.generateTourExcelFile = async function () {
-    if (typeof ExcelJS === "undefined") {
-      alert("مكتبة ExcelJS غير محملة في index.html.");
-      return;
-    }
-    const btn = document.getElementById("btn-generate-tour-xlsx");
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري تجهيز ملف الإكسيل...';
-    }
+    window.showLoader("جاري تجهيز التقرير وسحب صور الجولة تلقائياً...");
 
     try {
-      const { sessionId, rows } = window._tourExportCurrentData;
       const first = rows[0];
 
-      // التأكد من تحميل قائمة الموظفين أولاً لجلب الوظيفة والمشروع بدقة لجدول الحضور
       if (!window.ppeEmployees || window.ppeEmployees.length === 0) {
         try {
           const empRes = await window.callApi("getInventoryInitData", { userInfo: currentUser }, true);
@@ -17821,16 +17909,32 @@ document.addEventListener("click", function (e) {
         } catch (e) {}
       }
 
-      // جلب القالب من فولدر public
+      const uniqueUrls = [...new Set(rows.slice(0, 20).map((r) => r.photoUrl).filter(Boolean))];
+      const fetchedPhotosMap = {};
+
+      for (let i = 0; i < uniqueUrls.length; i += 4) {
+        const batch = uniqueUrls.slice(i, i + 4);
+        window.showLoader(`جاري سحب صور الملاحظات (${Math.min(i + 4, uniqueUrls.length)} / ${uniqueUrls.length})...`);
+        try {
+          const pRes = await window.callApi("getPhotosAsBase64", { urls: batch }, true);
+          if (pRes && pRes.status === "success" && pRes.photos) {
+            Object.assign(fetchedPhotosMap, pRes.photos);
+          }
+        } catch (e) {
+          console.warn("Skip photo batch:", e);
+        }
+      }
+
+      window.showLoader("جاري بناء ملف الإكسيل...");
+
       const resp = await fetch("/HSE_Site_Tour_Report_Template.xlsx");
-      if (!resp.ok) throw new Error("تأكد من وضع ملف HSE_Site_Tour_Report_Template.xlsx داخل فولدر public");
+      if (!resp.ok) throw new Error("تأكد من وجود ملف HSE_Site_Tour_Report_Template.xlsx داخل فولدر public");
       const arrayBuffer = await resp.arrayBuffer();
 
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(arrayBuffer);
       const ws = workbook.getWorksheet("Site_Tour_Report");
 
-      // أ) تعبئة بيانات الجولة الأساسية (Rows 4-5)
       ws.getCell("C4").value = first.project || "";
       ws.getCell("G4").value = first.source || "";
       ws.getCell("L4").value = sessionId || "";
@@ -17838,38 +17942,32 @@ document.addEventListener("click", function (e) {
       ws.getCell("G5").value = first.time || "";
       ws.getCell("L5").value = first.issuer || "";
 
-      // ب) تعبئة جدول الحضور (Rows 9-16: الكود، الاسم، المشروع، الوظيفة)
       const rawAtt = String(first.attendees || first.tourAttendees || "").trim();
       const allEmps = window.ppeEmployees || [];
 
       if (rawAtt) {
         const attParts = rawAtt.split("|").map((s) => s.trim()).filter(Boolean);
-
         attParts.slice(0, 8).forEach((entry, idx) => {
           const rNum = 9 + idx;
           const [codePart, namePart] = entry.includes("-")
             ? entry.split("-").map((x) => x.trim())
             : ["", entry];
-
           const empMatch = allEmps.find(
             (e) =>
               (codePart && String(e.id).trim() === codePart) ||
               (namePart && String(e.name).trim() === namePart)
           );
-
           ws.getCell(`B${rNum}`).value = codePart || (empMatch ? empMatch.id : "");
           ws.getCell(`C${rNum}`).value = namePart || (empMatch ? empMatch.name : entry);
           ws.getCell(`G${rNum}`).value = empMatch ? (empMatch.project || first.project) : first.project;
           ws.getCell(`J${rNum}`).value = empMatch ? (empMatch.jobTitle || "موظف") : "مشارك في الجولة";
         });
       } else if (first.issuer) {
-        // لو كانت جولة قديمة قبل تفعيل خانة الحضور، نضع مسجل الجولة على الأقل في الصف الأول
         ws.getCell("C9").value = first.issuer;
         ws.getCell("G9").value = first.project || "";
         ws.getCell("J9").value = "HSE Inspector";
       }
 
-      // ج) تعبئة الملاحظات والصور (تبدأ من الصف 22 في القالب)
       rows.slice(0, 20).forEach((obs, idx) => {
         const rNum = 22 + idx;
         ws.getCell(`B${rNum}`).value = obs.id || "";
@@ -17878,17 +17976,16 @@ document.addEventListener("click", function (e) {
         ws.getCell(`E${rNum}`).value = obs.hazard || "";
         ws.getCell(`F${rNum}`).value = obs.desc || obs.description || "";
         ws.getCell(`G${rNum}`).value = obs.companyName || obs.company || obs.resp || "";
-        ws.getCell(`H${rNum}`).value = ""; // مسح نص التوضيح من مربع الصورة
+        ws.getCell(`H${rNum}`).value = "";
         ws.getCell(`I${rNum}`).value = obs.actionText || "";
         ws.getCell(`J${rNum}`).value = obs.targetDate || "";
         ws.getCell(`K${rNum}`).value = obs.status || "Open";
 
-        // إدراج صورة الملاحظة لتملأ مربع عمود H بالكامل بشكل مضبوط
-        const photoObj = window._tourExportPhotos[idx];
-        if (photoObj) {
+        const photoObj = obs.photoUrl ? fetchedPhotosMap[obs.photoUrl] : null;
+        if (photoObj && photoObj.base64) {
           const imageId = workbook.addImage({
             base64: photoObj.base64,
-            extension: photoObj.ext,
+            extension: photoObj.ext || "jpeg",
           });
           ws.addImage(imageId, {
             tl: { col: 7, row: rNum - 1 },
@@ -17898,7 +17995,6 @@ document.addEventListener("click", function (e) {
         }
       });
 
-      // د) تنزيل الملف للمستخدم
       const buffer = await workbook.xlsx.writeBuffer();
       const blob = new Blob([buffer], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -17909,15 +18005,427 @@ document.addEventListener("click", function (e) {
       a.download = `HSE_Tour_${first.project || "Report"}_${sessionId}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
-
-      document.getElementById("tour-excel-export-modal")?.remove();
     } catch (err) {
       alert("خطأ أثناء تصدير الإكسيل: " + err.message);
     } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-download"></i> تحميل ملف الإكسيل جاهز للإيميل (.xlsx)';
+      window.hideLoader();
+    }
+  };
+
+  window.openTourExcelExportModal = window.downloadTourExcelDirect;
+})();
+
+// =================================================================
+// --- وحدة النماذج والفحوصات الميدانية (ضغط الصور + الرفع على 5TB Drive) ---
+// =================================================================
+(function () {
+  window._chkCompressedImages = []; // [{ base64, origKB, compKB }]
+
+  // 1. دالة ضغط الصورة في المتصفح (تحافظ على قراءة النص بوضوح وتصغر الحجم ~95%)
+  function compressImageFile(file, maxDim = 1400, quality = 0.65) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+
+          const base64 = canvas.toDataURL("image/jpeg", quality);
+          const origKB = Math.round(file.size / 1024);
+          const compKB = Math.round((base64.length * 3) / 4 / 1024);
+          resolve({ base64, origKB, compKB });
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // 2. تهيئة صفحة تسجيل فحص جديد
+  window.initNewFieldChecklistPage = async function () {
+    const projSel = document.getElementById("chk-project");
+    const dateInp = document.getElementById("chk-date");
+    if (dateInp) dateInp.value = new Date().toLocaleDateString("en-CA");
+
+    window._chkCompressedImages = [];
+    const prev = document.getElementById("chk-photos-preview");
+    if (prev) prev.innerHTML = "";
+    const fileInp = document.getElementById("chk-photos-input");
+    if (fileInp) fileInp.value = "";
+    if (document.getElementById("chk-emp-name-display")) document.getElementById("chk-emp-name-display").value = "";
+    if (document.getElementById("chk-emp-id-hidden")) document.getElementById("chk-emp-id-hidden").value = "";
+
+    // تحميل الموظفين والمشاريع إذا لم تكن محملة
+    if (!window.ppeEmployees || window.ppeEmployees.length === 0) {
+      try {
+        const res = await window.callApi("getInventoryInitData", { userInfo: currentUser }, true);
+        if (res && res.status === "success") {
+          window.ppeEmployees = res.employees || [];
+          if (!initialData) initialData = { projects: res.locations || [] };
+        }
+      } catch (e) {}
+    }
+
+    if (projSel && initialData && initialData.projects) {
+      window.fillSelect(projSel, initialData.projects);
+    }
+
+    const form = document.getElementById("field-checklist-form");
+    if (form && !form.dataset.bound) {
+      form.addEventListener("submit", window.handleSaveFieldChecklist);
+      form.dataset.bound = "true";
+    }
+    window.toggleChkActionFields();
+  };
+
+  // إظهار وإخفاء حقول الإجراء (Info vs Action)
+  window.toggleChkActionFields = function () {
+    const mode = document.querySelector('input[name="chk-entry-mode"]:checked')?.value || "Info";
+    const box = document.getElementById("chk-action-fields");
+    if (box) box.style.display = mode === "Action" ? "block" : "none";
+  };
+
+  // معالجة اختيار وضغط الصور (بحد أقصى 3 صور للنموذج)
+  window.handleChkPhotosSelect = async function (inputEl) {
+    const files = Array.from(inputEl.files || []).slice(0, 3);
+    const prev = document.getElementById("chk-photos-preview");
+    if (!prev) return;
+
+    window._chkCompressedImages = [];
+    prev.innerHTML = '<p style="color:#0056b3;"><i class="fas fa-spinner fa-spin"></i> جاري ضغط الصور...</p>';
+
+    try {
+      for (const f of files) {
+        const compressed = await compressImageFile(f, 1400, 0.65);
+        window._chkCompressedImages.push(compressed);
       }
+      prev.innerHTML = window._chkCompressedImages
+        .map(
+          (img, i) => `
+          <div style="text-align:center; background:#fff; padding:6px; border:1px solid #ddd; border-radius:8px;">
+            <img src="${img.base64}" style="width:110px; height:140px; object-fit:cover; border-radius:6px; display:block;" />
+            <small style="display:block; color:#166534; font-weight:bold; margin-top:4px;">
+              صفحة ${i + 1}: ${img.compKB} KB
+            </small>
+            <small style="color:#888; font-size:0.7rem;">(بدلاً من ${img.origKB} KB)</small>
+          </div>`
+        )
+        .join("");
+    } catch (e) {
+      prev.innerHTML = '<p style="color:red;">فشل قراءة الصورة.</p>';
+    }
+  };
+
+  // نافذة اختيار الموظف (تعمل لكل المشاريع مع خيار عرض الكل)
+  window.openChkEmpSelector = function () {
+    const proj = document.getElementById("chk-project")?.value;
+    const showAll = document.getElementById("chk-show-all-emp")?.checked;
+
+    if (!proj && !showAll) {
+      alert("اختر المشروع أولاً أو فعّل خيار 'عرض كل الموظفين'.");
+      return;
+    }
+    const allEmps = window.ppeEmployees || [];
+    if (allEmps.length === 0) {
+      alert("جاري تحميل قائمة الموظفين، أعد المحاولة بعد ثوانٍ.");
+      return;
+    }
+
+    let modal = document.getElementById("chk-emp-modal");
+    if (modal) modal.remove();
+
+    const baseList = showAll ? allEmps : allEmps.filter((e) => e.project === proj);
+    const renderItems = (list) =>
+      list.length === 0
+        ? '<p style="text-align:center; padding:15px; color:#777;">لا توجد نتائج</p>'
+        : list
+            .map(
+              (e) => `
+              <div class="ppe-cart-item" style="cursor:pointer; margin-bottom:6px;"
+                   onclick="window.selectChkEmployee('${e.id}', '${String(e.name).replace(/'/g, "")}')">
+                <div style="text-align:right;">
+                  <strong style="display:block;">${e.name}</strong>
+                  <small style="color:#666;">الكود: ${e.id} | ${e.jobTitle || ""} | ${e.project || ""}</small>
+                </div>
+                <i class="fas fa-check-circle" style="color:#28a745;"></i>
+              </div>`
+            )
+            .join("");
+
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `
+      <div id="chk-emp-modal" onclick="if(event.target===this) this.remove()"
+           style="display:flex; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:99999; align-items:center; justify-content:center; padding:15px;">
+        <div style="background:#fff; width:100%; max-width:500px; border-radius:12px; padding:18px; max-height:85vh; display:flex; flex-direction:column;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0; color:#c8102e;">اختر الموظف / الفني / السائق</h3>
+            <span onclick="document.getElementById('chk-emp-modal').remove()" style="cursor:pointer; font-size:1.5rem;">&times;</span>
+          </div>
+          <input type="text" id="chk-emp-search" placeholder="ابحث بالاسم أو الكود..." style="margin-bottom:10px; padding:10px;" />
+          <div id="chk-emp-list" style="overflow-y:auto; flex:1;">${renderItems(baseList)}</div>
+        </div>
+      </div>`
+    );
+
+    const searchInp = document.getElementById("chk-emp-search");
+    searchInp.focus();
+    searchInp.oninput = function () {
+      const q = this.value.toLowerCase();
+      const filtered = baseList.filter(
+        (e) => String(e.name).toLowerCase().includes(q) || String(e.id).includes(q)
+      );
+      document.getElementById("chk-emp-list").innerHTML = renderItems(filtered);
+    };
+  };
+
+  window.selectChkEmployee = function (id, name) {
+    document.getElementById("chk-emp-id-hidden").value = id;
+    document.getElementById("chk-emp-name-display").value = `${name} (${id})`;
+    document.getElementById("chk-emp-modal")?.remove();
+  };
+
+  // حفظ النموذج وإرسال الصور
+  window.handleSaveFieldChecklist = async function (e) {
+    e.preventDefault();
+    const project = document.getElementById("chk-project").value;
+    const date = document.getElementById("chk-date").value;
+    const checklistType = document.getElementById("chk-type").value;
+    const employeeId = document.getElementById("chk-emp-id-hidden").value;
+    const employeeName = document.getElementById("chk-emp-name-display").value.replace(/\s*\([^)]*\)\s*$/, "");
+    const entryMode = document.querySelector('input[name="chk-entry-mode"]:checked')?.value || "Info";
+    const comment = document.getElementById("chk-comment").value.trim();
+    const responsible = document.getElementById("chk-responsible").value.trim();
+    const targetDate = document.getElementById("chk-target-date").value;
+
+    if (!employeeId) { alert("يرجى اختيار الموظف."); return; }
+    if (window._chkCompressedImages.length === 0) { alert("يرجى إرفاق صورة النموذج."); return; }
+    if (entryMode === "Action" && (!comment || !responsible || !targetDate)) {
+      alert("في حالة وجود ملاحظة (Action)، يرجى إدخال الوصف والمسؤول وتاريخ التنفيذ.");
+      return;
+    }
+
+    const btn = document.getElementById("chk-save-btn");
+    const msgEl = document.getElementById("chk-save-msg");
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري رفع الصور والحفظ...';
+
+    try {
+      const res = await window.callApi("saveFieldChecklist", {
+        checklistData: {
+          project,
+          date,
+          checklistType,
+          employeeId,
+          employeeName,
+          entryMode,
+          comment,
+          responsible,
+          targetDate,
+          images: window._chkCompressedImages.map((x) => ({ base64: x.base64 }))
+        }
+      });
+      window.showMessage(msgEl, res.message, true);
+      document.getElementById("field-checklist-form").reset();
+      window.initNewFieldChecklistPage();
+    } catch (err) {
+      window.showMessage(msgEl, err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> حفظ النموذج ورفع الصور';
+    }
+  };
+
+  // نافذة عرض صور النموذج (Lightbox)
+  window.openChecklistPhotosModal = function (photosArray, titleText) {
+    let old = document.getElementById("chk-photos-lightbox");
+    if (old) old.remove();
+
+    const imgsHtml = (photosArray || [])
+      .map(
+        (url, idx) => `
+        <div style="margin-bottom:15px; text-align:center;">
+          <div style="font-weight:bold; margin-bottom:6px; color:#2c2a29;">صفحة ${idx + 1}</div>
+          <a href="${url}" target="_blank" title="فتح الصورة بحجمها الكامل">
+            <img src="${url}" style="max-width:100%; max-height:70vh; border-radius:8px; border:1px solid #cbd5e1; box-shadow:0 4px 12px rgba(0,0,0,0.12);" />
+          </a>
+        </div>`
+      )
+      .join("");
+
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `
+      <div id="chk-photos-lightbox" onclick="if(event.target===this) this.remove()"
+           style="display:flex; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:99999; align-items:center; justify-content:center; padding:15px;">
+        <div style="background:#fff; width:100%; max-width:850px; border-radius:12px; padding:18px; max-height:90vh; overflow-y:auto;">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #eee; padding-bottom:10px; margin-bottom:14px;">
+            <h3 style="margin:0; color:#c8102e;">${titleText || "صور النموذج"}</h3>
+            <span onclick="document.getElementById('chk-photos-lightbox').remove()" style="cursor:pointer; font-size:1.6rem;">&times;</span>
+          </div>
+          ${imgsHtml || "<p style='text-align:center;'>لا توجد صور مرفقة.</p>"}
+        </div>
+      </div>`
+    );
+  };
+
+  // 3. شاشة المتابعة والإغلاق (Open)
+  window.loadOpenFieldChecklists = async function () {
+    const cont = document.getElementById("open-checklists-container");
+    if (!cont) return;
+    cont.innerHTML = '<p style="text-align:center; padding:20px;">جاري تحميل الملاحظات المفتوحة...</p>';
+
+    try {
+      const res = await window.callApi("getOpenFieldChecklists", {});
+      const list = res.items || [];
+      window._lastOpenChecklists = list;
+
+      if (list.length === 0) {
+        cont.innerHTML = '<p style="text-align:center; padding:25px; color:#166534; font-weight:bold;">🎉 لا توجد ملاحظات فحوصات مفتوحة حالياً.</p>';
+        return;
+      }
+
+      let html = `<table class="results-table">
+        <thead>
+          <tr>
+            <th>الكود</th><th>التاريخ</th><th>المشروع</th><th>نوع الفحص</th>
+            <th>الموظف</th><th>الملاحظة المطلوبة</th><th>المسؤول</th><th>تاريخ التنفيذ</th><th>الصور / الإغلاق</th>
+          </tr>
+        </thead><tbody>`;
+
+      list.forEach((it, idx) => {
+        html += `<tr>
+          <td><strong>${it.id}</strong></td>
+          <td style="white-space:nowrap;">${it.date}</td>
+          <td>${it.project}</td>
+          <td>${it.checklistType}</td>
+          <td>${it.employeeName} <small>(${it.employeeId})</small></td>
+          <td class="desc-cell">${it.comment}</td>
+          <td>${it.responsible}</td>
+          <td style="white-space:nowrap; color:#c8102e; font-weight:bold;">${it.targetDate}</td>
+          <td style="white-space:nowrap;">
+            <button type="button" onclick="window.openChecklistPhotosModal(window._lastOpenChecklists[${idx}].photos, '${it.id} - ${it.checklistType}')"
+                    style="background:#0056b3; color:#fff; border:none; padding:5px 9px; border-radius:6px; cursor:pointer; margin-left:4px;">
+              <i class="fas fa-images"></i> (${it.photos.length})
+            </button>
+            <button type="button" onclick="window.handleCloseFieldChecklist('${it.id}')"
+                    style="background:#28a745; color:#fff; border:none; padding:5px 9px; border-radius:6px; cursor:pointer;">
+              <i class="fas fa-check"></i> إغلاق
+            </button>
+          </td>
+        </tr>`;
+      });
+      html += "</tbody></table>";
+      cont.innerHTML = html;
+    } catch (err) {
+      cont.innerHTML = `<p class="error-message" style="display:block;">${err.message}</p>`;
+    }
+  };
+
+  window.handleCloseFieldChecklist = async function (id) {
+    const note = prompt("اكتب ما تم تنفيذه لإغلاق هذه الملاحظة:");
+    if (note === null) return;
+    if (!note.trim()) { alert("يجب كتابة ملاحظة الإغلاق."); return; }
+
+    try {
+      const res = await window.callApi("closeFieldChecklist", { checklistId: id, closingNote: note.trim() });
+      alert(res.message);
+      window.loadOpenFieldChecklists();
+    } catch (err) {
+      alert("خطأ: " + err.message);
+    }
+  };
+
+  // 4. شاشة السجل والبحث
+  window.initFieldChecklistsLogPage = function () {
+    const projSel = document.getElementById("mon-chk-project");
+    if (projSel && initialData && initialData.projects) {
+      projSel.innerHTML = '<option value="ALL_ACCESSIBLE">كل المشاريع المتاحة</option>';
+      initialData.projects.forEach((p) => projSel.add(new Option(p, p)));
+    }
+    const resBox = document.getElementById("mon-chk-results");
+    if (resBox) resBox.innerHTML = '<p style="text-align:center; color:#666; padding:20px;">حدد معايير البحث واضغط بحث...</p>';
+  };
+
+  window.searchFieldChecklists = async function () {
+    const resBox = document.getElementById("mon-chk-results");
+    if (!resBox) return;
+    resBox.innerHTML = '<p style="text-align:center; padding:20px;">جاري البحث...</p>';
+
+    try {
+      const res = await window.callApi("searchFieldChecklists", {
+        filters: {
+          project: document.getElementById("mon-chk-project").value,
+          checklistType: document.getElementById("mon-chk-type").value,
+          status: document.getElementById("mon-chk-status").value,
+          fromDate: document.getElementById("mon-chk-from").value,
+          toDate: document.getElementById("mon-chk-to").value
+        }
+      });
+
+      const list = res.items || [];
+      window._lastSearchedChecklists = list;
+
+      if (list.length === 0) {
+        resBox.innerHTML = '<p style="text-align:center; padding:20px;">لا توجد نتائج مطابقة.</p>';
+        return;
+      }
+
+      let html = `<table class="results-table">
+        <thead>
+          <tr>
+            <th>الكود</th><th>التاريخ</th><th>المشروع</th><th>نوع الفحص</th>
+            <th>الموظف</th><th>المسجل</th><th>الحالة</th><th>الملاحظة / الإغلاق</th><th>الصور</th>
+          </tr>
+        </thead><tbody>`;
+
+      list.forEach((it, idx) => {
+        const badgeCls = it.status === "Open" ? "bg-danger" : it.status === "Closed" ? "bg-success" : "bg-secondary";
+        const notesDisplay = it.status === "Closed"
+          ? `${it.comment}<br><small style="color:#166534;"><b>الإغلاق:</b> ${it.closingNote} (${it.closingDate})</small>`
+          : (it.comment || "-");
+
+        html += `<tr>
+          <td><strong>${it.id}</strong></td>
+          <td style="white-space:nowrap;">${it.date}</td>
+          <td>${it.project}</td>
+          <td>${it.checklistType}</td>
+          <td>${it.employeeName} <small>(${it.employeeId})</small></td>
+          <td>${it.issuer}</td>
+          <td><span class="badge ${badgeCls}">${it.status}</span></td>
+          <td class="desc-cell">${notesDisplay}</td>
+          <td style="text-align:center;">
+            <button type="button" onclick="window.openChecklistPhotosModal(window._lastSearchedChecklists[${idx}].photos, '${it.id} - ${it.checklistType}')"
+                    style="background:#0056b3; color:#fff; border:none; padding:5px 10px; border-radius:6px; cursor:pointer;">
+              <i class="fas fa-images"></i> عرض (${it.photos.length})
+            </button>
+          </td>
+        </tr>`;
+      });
+
+      html += "</tbody></table>";
+      resBox.innerHTML = html;
+    } catch (err) {
+      resBox.innerHTML = `<p class="error-message" style="display:block;">${err.message}</p>`;
     }
   };
 })();

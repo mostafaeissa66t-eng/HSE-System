@@ -2563,3 +2563,275 @@ body {
         width: 100%; height: 100%; bottom: 0; left: 0; border-radius: 0;
     }
 }
+/* =================================================================
+   تنسيقات قسم الفحوصات الميدانية (Checklists Module - Elsewedy Theme)
+   ================================================================= */
+#NewFieldChecklist,
+#OpenFieldChecklists,
+#FieldChecklistsLog {
+  font-family: "Cairo", sans-serif;
+  direction: rtl;
+}
+
+.chk-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-right: 5px solid #c8102e;
+  padding: 6px 14px;
+  margin-bottom: 18px;
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.chk-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #2c2a29;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chk-header h2 i {
+  color: #c8102e;
+}
+
+.chk-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 22px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  border: 1px solid #e9ecef;
+}
+
+.chk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.chk-card .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.chk-card .form-group label {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #2c2a29;
+}
+
+.chk-card input[type="text"],
+.chk-card input[type="date"],
+.chk-card select,
+.chk-card textarea {
+  width: 100%;
+  padding: 10px 13px;
+  border: 1.5px solid #d1d5db;
+  border-radius: 8px;
+  font-family: "Cairo", sans-serif;
+  font-size: 0.92rem;
+  color: #1f2937;
+  background: #ffffff;
+  box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.chk-card input:focus,
+.chk-card select:focus,
+.chk-card textarea:focus {
+  outline: none;
+  border-color: #c8102e;
+  box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.12);
+}
+
+/* خانة اختيار الموظف */
+.chk-emp-picker {
+  position: relative;
+}
+
+.chk-emp-picker input {
+  cursor: pointer;
+  padding-left: 38px;
+  background: #f9fafb !important;
+  font-weight: 600;
+}
+
+.chk-emp-picker i.picker-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #c8102e;
+  pointer-events: none;
+}
+
+/* منطقة رفع الصور */
+.chk-upload-box {
+  background: #f8fafc;
+  border: 2px dashed #cbd5e1;
+  border-radius: 10px;
+  padding: 18px;
+  text-align: center;
+  transition: border-color 0.2s, background 0.2s;
+  margin-bottom: 16px;
+}
+
+.chk-upload-box:hover {
+  border-color: #c8102e;
+  background: #fff8f8;
+}
+
+.chk-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #2c2a29;
+  color: #ffffff !important;
+  padding: 9px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin-top: 6px;
+  transition: background 0.2s;
+}
+
+.chk-upload-btn:hover {
+  background: #c8102e;
+}
+
+/* أزرار اختيار الحالة (Info / Action) */
+.chk-mode-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.chk-mode-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #f8fafc;
+  font-weight: 700;
+  transition: all 0.2s;
+}
+
+.chk-mode-option.info-opt {
+  color: #166534;
+}
+
+.chk-mode-option.action-opt {
+  color: #c8102e;
+}
+
+.chk-mode-option:has(input:checked) {
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.chk-mode-option.info-opt:has(input:checked) {
+  border-color: #28a745;
+  background: #f0fdf4;
+}
+
+.chk-mode-option.action-opt:has(input:checked) {
+  border-color: #c8102e;
+  background: #fff5f5;
+}
+
+/* صندوق تفاصيل الملاحظة */
+#chk-action-fields {
+  background: #fff5f5;
+  border: 1px solid #fecaca;
+  border-right: 4px solid #c8102e;
+  border-radius: 8px;
+  padding: 16px;
+  margin-top: 12px;
+}
+
+/* الأزرار الأساسية */
+.chk-primary-btn {
+  width: 100%;
+  background: #c8102e;
+  color: #ffffff;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-family: "Cairo", sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.chk-primary-btn:hover {
+  background: #a00d25;
+}
+
+.chk-refresh-btn {
+  background: #2c2a29;
+  color: #ffffff;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 7px;
+  font-family: "Cairo", sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chk-refresh-btn:hover {
+  background: #c8102e;
+}
+
+/* تنسيق الجداول داخل الأقسام الثلاثة */
+#OpenFieldChecklists .results-table,
+#FieldChecklistsLog .results-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  margin-top: 10px;
+}
+
+#OpenFieldChecklists .results-table th,
+#FieldChecklistsLog .results-table th {
+  background: #2c2a29;
+  color: #ffffff;
+  padding: 11px 10px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+#OpenFieldChecklists .results-table td,
+#FieldChecklistsLog .results-table td {
+  padding: 10px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: center;
+  vertical-align: middle;
+}
+
+#OpenFieldChecklists .results-table tbody tr:hover,
+#FieldChecklistsLog .results-table tbody tr:hover {
+  background: #f9fafb;
+}

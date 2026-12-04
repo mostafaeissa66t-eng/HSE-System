@@ -861,6 +861,46 @@
                             <div
                                 class="form-group"
                                 style="
+                                    border: 2px dashed #ccc;
+                                    padding: 15px;
+                                    text-align: center;
+                                    border-radius: 8px;
+                                    background: #fcfcfc;
+                                "
+                            >
+                                <label
+                                    for="obs-photo-input"
+                                    class="required"
+                                    style="
+                                        font-size: 1em;
+                                        color: #c8102e;
+                                        cursor: pointer;
+                                        margin: 0;
+                                    "
+                                >
+                                    <i
+                                        class="fas fa-camera"
+                                        style="
+                                            font-size: 1.6em;
+                                            display: block;
+                                            margin-bottom: 6px;
+                                        "
+                                    ></i>
+                                    التقط أو اختر صورة الملاحظة (تُضغط تلقائياً قبل الحفظ)
+                                </label>
+                                <input
+                                    type="file"
+                                    id="obs-photo-input"
+                                    accept="image/*"
+                                    style="display: none"
+                                    onchange="window.handleObsPhotoSelect(this)"
+                                />
+                                <div id="obs-photo-preview" style="margin-top: 10px"></div>
+                            </div>
+
+                            <div
+                                class="form-group"
+                                style="
                                     background: #f9f9f9;
                                     padding: 10px;
                                     border-radius: 5px;
@@ -8244,7 +8284,302 @@
                         </div>
                     </div>
                 </section>
+<!-- ========================================== -->
+<!-- قسم الفحوصات الميدانية (Checklists Module) -->
+<!-- ========================================== -->
 
+<!-- 1. تسجيل نموذج فحص ميداني جديد -->
+<section id="NewFieldChecklist" class="page-section" style="display: none">
+    <h2><i class="fas fa-camera"></i> تسجيل نموذج فحص ميداني (Checklists)</h2>
+
+    <form id="field-checklist-form" class="app-form">
+        <div class="form-row">
+            <div class="form-group">
+                <label for="chk-project" class="required">المشروع:</label>
+                <select id="chk-project" required></select>
+            </div>
+            <div class="form-group">
+                <label for="chk-date" class="required">التاريخ:</label>
+                <input type="date" id="chk-date" required />
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="chk-type" class="required">نوع النموذج / الفحص:</label>
+            <select id="chk-type" required>
+                <option value="">-- اختر نوع الفحص --</option>
+                <option value="فحص عدد كهربائية (Power Tools)">
+                    فحص عدد كهربائية (ECTSF.32 - Power Tools)
+                </option>
+                <option value="فحص سيارة خفيفة (Light Vehicle)">
+                    فحص سيارة خفيفة (ECTSF.38 - Light Vehicles)
+                </option>
+                <option value="فحص نظافة وترتيب (Housekeeping)">
+                    فحص نظافة وترتيب (ECTSF.22 - Housekeeping)
+                </option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="required">الموظف / الفني / السائق (للـ KPI):</label>
+            <input
+                type="text"
+                id="chk-emp-name-display"
+                readonly
+                onclick="window.openChkEmpSelector()"
+                placeholder="اضغط لاختيار الموظف من القائمة..."
+                class="popup-input-style"
+                required
+            />
+            <input type="hidden" id="chk-emp-id-hidden" />
+        </div>
+
+        <div class="form-group checkbox-group">
+            <input type="checkbox" id="chk-show-all-emp" />
+            <label
+                for="chk-show-all-emp"
+                style="font-weight: normal; color: #555"
+                >عرض موظفي باقي المشاريع (زيارة)</label
+            >
+        </div>
+
+        <!-- رفع صور النموذج بنفس تصميم قسم المقاولين -->
+        <div
+            class="form-group"
+            style="
+                border: 2px dashed #ccc;
+                padding: 20px;
+                text-align: center;
+                border-radius: 10px;
+                background: #fcfcfc;
+            "
+        >
+            <label
+                for="chk-photos-input"
+                class="required"
+                style="font-size: 1.05em; color: #c8102e; cursor: pointer"
+            >
+                <i
+                    class="fas fa-cloud-upload-alt"
+                    style="font-size: 2em; display: block; margin-bottom: 8px"
+                ></i>
+                اختر أو التقط صور النموذج (صورة واحدة أو صفحتين)
+            </label>
+            <small style="color: #666; display: block; margin-top: 4px"
+                >يتم ضغط الصور تلقائياً قبل الرفع مع الحفاظ على وضوح الكتابة</small
+            >
+            <input
+                type="file"
+                id="chk-photos-input"
+                accept="image/*"
+                multiple
+                style="display: none"
+                onchange="window.handleChkPhotosSelect(this)"
+            />
+            <div
+                id="chk-photos-preview"
+                style="
+                    display: flex;
+                    flex-wrap: wrap;
+                    justify-content: center;
+                    gap: 12px;
+                    margin-top: 12px;
+                "
+            ></div>
+        </div>
+
+        <!-- اختيار Info أم Action بنفس تصميم الملاحظات و NCR -->
+        <div
+            class="form-group"
+            style="
+                background: #f9f9f9;
+                padding: 12px 15px;
+                border-radius: 6px;
+                border: 1px solid #ddd;
+            "
+        >
+            <label class="required">حالة الملاحظات بالنموذج:</label>
+            <div
+                class="radio-group"
+                style="
+                    display: flex;
+                    gap: 25px;
+                    margin-top: 8px;
+                    flex-wrap: wrap;
+                "
+            >
+                <div style="display: flex; align-items: center; gap: 8px">
+                    <input
+                        type="radio"
+                        name="chk-entry-mode"
+                        id="chk-mode-info"
+                        value="Info"
+                        checked
+                        onchange="window.toggleChkActionFields()"
+                        style="width: auto; height: auto"
+                    />
+                    <label
+                        for="chk-mode-info"
+                        style="margin: 0; cursor: pointer; color: #28a745"
+                        >سليم / للعلم والإحاطة (Info)</label
+                    >
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px">
+                    <input
+                        type="radio"
+                        name="chk-entry-mode"
+                        id="chk-mode-action"
+                        value="Action"
+                        onchange="window.toggleChkActionFields()"
+                        style="width: auto; height: auto"
+                    />
+                    <label
+                        for="chk-mode-action"
+                        style="margin: 0; cursor: pointer; color: #c8102e"
+                        >يوجد ملاحظة تحتاج متابعة وإغلاق (Action)</label
+                    >
+                </div>
+            </div>
+        </div>
+
+        <!-- تفاصيل الملاحظة (تظهر فقط في حالة Action) -->
+        <div
+            id="chk-action-fields"
+            style="
+                display: none;
+                background: #fff5f5;
+                border: 1px solid #f5c6cb;
+                border-right: 4px solid #c8102e;
+                border-radius: 6px;
+                padding: 15px;
+                margin-bottom: 15px;
+            "
+        >
+            <div class="form-group">
+                <label for="chk-comment" class="required"
+                    >الملاحظة / الإجراء المطلوب:</label
+                >
+                <textarea
+                    id="chk-comment"
+                    rows="3"
+                    placeholder="اكتب تفاصيل الملاحظة أو العطل المطلوب إصلاحه..."
+                ></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="chk-responsible" class="required"
+                        >المسؤول عن التنفيذ:</label
+                    >
+                    <input
+                        type="text"
+                        id="chk-responsible"
+                        placeholder="اسم المهندس / المشرف / المقاول المسؤول"
+                    />
+                </div>
+                <div class="form-group">
+                    <label for="chk-target-date" class="required"
+                        >تاريخ التنفيذ المستهدف:</label
+                    >
+                    <input type="date" id="chk-target-date" />
+                </div>
+            </div>
+        </div>
+
+        <button
+            type="submit"
+            id="chk-save-btn"
+            class="btn"
+            style="width: 100%; margin-top: 10px"
+        >
+            <i class="fas fa-cloud-upload-alt"></i> حفظ النموذج ورفع الصور
+        </button>
+        <p
+            id="chk-save-msg"
+            class="success-message"
+            style="display: none"
+        ></p>
+    </form>
+</section>
+
+<!-- 2. متابعة ملاحظات الفحوصات المفتوحة -->
+<section id="OpenFieldChecklists" class="page-section" style="display: none">
+    <h2><i class="fas fa-tasks"></i> متابعة ملاحظات الفحوصات المفتوحة</h2>
+    <div class="app-form">
+        <button
+            type="button"
+            class="btn btn-secondary"
+            onclick="window.loadOpenFieldChecklists()"
+            style="margin-bottom: 15px"
+        >
+            <i class="fas fa-sync"></i> تحديث القائمة
+        </button>
+        <div id="open-checklists-container" class="results-table-container">
+            <p style="text-align: center">جاري التحميل...</p>
+        </div>
+    </div>
+</section>
+
+<!-- 3. سجل الفحوصات الميدانية -->
+<section id="FieldChecklistsLog" class="page-section" style="display: none">
+    <h2><i class="fas fa-archive"></i> سجل الفحوصات الميدانية</h2>
+    <div class="app-form">
+        <div class="filter-controls">
+            <div class="form-group">
+                <label>المشروع:</label>
+                <select id="mon-chk-project">
+                    <option value="ALL_ACCESSIBLE">الكل</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>نوع الفحص:</label>
+                <select id="mon-chk-type">
+                    <option value="ALL">الكل</option>
+                    <option value="فحص عدد كهربائية (Power Tools)">
+                        فحص عدد كهربائية (Power Tools)
+                    </option>
+                    <option value="فحص سيارة خفيفة (Light Vehicle)">
+                        فحص سيارة خفيفة (Light Vehicle)
+                    </option>
+                    <option value="فحص نظافة وترتيب (Housekeeping)">
+                        فحص نظافة وترتيب (Housekeeping)
+                    </option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>الحالة:</label>
+                <select id="mon-chk-status">
+                    <option value="ALL">الكل</option>
+                    <option value="Open">مفتوح (Open)</option>
+                    <option value="Closed">مغلق (Closed)</option>
+                    <option value="Info">للعلم فقط (Info)</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>من:</label>
+                    <input type="date" id="mon-chk-from" />
+                </div>
+                <div class="form-group">
+                    <label>إلى:</label>
+                    <input type="date" id="mon-chk-to" />
+                </div>
+            </div>
+            <button
+                type="button"
+                class="btn"
+                onclick="window.searchFieldChecklists()"
+            >
+                <i class="fas fa-search"></i> بحث
+            </button>
+        </div>
+
+        <div id="mon-chk-results" class="results-table-container">
+            <p style="text-align: center; padding: 20px; color: #666">
+                حدد معايير البحث...
+            </p>
+        </div>
+    </div>
+</section>
                 <!-- نافذة بوب أب اختيار موظف للاجتماع (مطابقة لبوب أب التدريب) -->
                 <div
                     id="mtg-emp-modal"

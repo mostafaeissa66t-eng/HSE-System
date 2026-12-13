@@ -27,7 +27,7 @@ app.get("/", (req, res) => {
 // !!! --- === === === === === === === === === === === === --- !!!
 // !!! --- رابط جوجل آب سكريبت الخاص بك --- !!!
 const GOOGLE_SCRIPT_URL =
-    "https://script.google.com/macros/s/AKfycbxAvNVVwmWSGrtJWOfcEu_ORqAwaEl4_7kdzffgJoHiTNMZZl0g-CVG-i-WM0-MagFEFA/exec";
+    "https://script.google.com/macros/s/AKfycbyduHMRAj2NEdYpLK0Oi7KseNqljgqtAQY00WtzBFc4yNKDd0Uj4w02bShS49DWpWzb4g/exec";
 // !!! --- === === === === === === === === === === === === --- !!!
 
 // Log initial value

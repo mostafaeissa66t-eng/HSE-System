@@ -336,6 +336,7 @@ document.addEventListener("DOMContentLoaded", function () {
     NewFieldChecklist: "fas fa-camera",
     OpenFieldChecklists: "fas fa-tasks",
     FieldChecklistsLog: "fas fa-folder-open",
+    KpiEngineAdmin: "fas fa-sliders-h",
   };
   const sectionNames = {
     Dashboard: "لوحة التحكم",
@@ -389,6 +390,7 @@ document.addEventListener("DOMContentLoaded", function () {
     NewFieldChecklist: "تسجيل فحص ميداني",
     OpenFieldChecklists: "متابعة ملاحظات الفحوصات",
     FieldChecklistsLog: "سجل الفحوصات الميدانية",
+    KpiEngineAdmin: "إدارة محرك الـ KPI",
   };
 
   // (معدل) هيكل القائمة الجانبية (روابط مباشرة للفردي، وقوائم للمجموعات)
@@ -441,12 +443,11 @@ document.addEventListener("DOMContentLoaded", function () {
       icon: "fas fa-handshake",
       children: ["NewMeeting", "FollowupMeetings", "MeetingsLog"],
     },
-    // 7. تقييم الموظفين (رابط مباشر - لأنه حاجة واحدة)
     {
       type: "group",
       title: "نظام التقييم (KPIs)",
       icon: "fas fa-chart-line",
-      children: ["KpiEvaluation", "MonitorKPIs", "ContractorEvaluation"],
+      children: ["KpiEvaluation", "MonitorKPIs", "ContractorEvaluation", "KpiEngineAdmin"],
     },
     {
       type: "group",
@@ -889,6 +890,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (sectionId === "MeetingsLog") window.initMeetingsLogPage();
       if (sectionId === "AwardsManagement") window.initAwardsManagementPage();
       if (sectionId === "NewFieldChecklist") window.initNewFieldChecklistPage();
+      if (sectionId === "KpiEngineAdmin") window.initKpiEngineAdminPage();
       if (sectionId === "OpenFieldChecklists") window.loadOpenFieldChecklists();
       if (sectionId === "FieldChecklistsLog") window.initFieldChecklistsLogPage();
       if (sectionId === "StoreApprovals") window.loadStoreRequests();
@@ -5746,8 +5748,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  // دالة عرض البيانات
-  function renderEmployeeData(data) {
+function renderEmployeeData(data) {
     const info = data.info;
 
     // 1. البيانات الأساسية
@@ -5765,35 +5766,24 @@ document.addEventListener("DOMContentLoaded", function () {
     const kpiCircle = document.getElementById("r-emp-kpi-circle");
     kpiEl.textContent = kpiVal + "%";
 
-    if (kpiVal >= 90)
-      kpiCircle.style.borderColor = "#28a745"; // Green
-    else if (kpiVal >= 70)
-      kpiCircle.style.borderColor = "#ffc107"; // Yellow
-    else kpiCircle.style.borderColor = "#dc3545"; // Red
+    if (kpiVal >= 90) kpiCircle.style.borderColor = "#28a745";
+    else if (kpiVal >= 70) kpiCircle.style.borderColor = "#ffc107";
+    else kpiCircle.style.borderColor = "#dc3545";
 
-    // 3. الجداول (دالة مساعدة صغيرة للرسم)
-    drawSimpleTable(
-      "r-training-table",
-      ["التاريخ", "الموضوع", "المشروع"],
-      data.training,
-      ["date", "topic", "project"],
-    );
-    drawSimpleTable(
-      "r-ppe-table",
-      ["التاريخ", "الصنف", "الكمية", "المشروع"],
-      data.ppe,
-      ["date", "item", "qty", "project"],
-    );
-    drawSimpleTable(
-      "r-violations-table",
-      ["التاريخ", "الوصف", "الجزاء", "المشروع"],
-      data.violations,
-      ["date", "desc", "penalty", "project"],
-    );
+    // 3. الجداول الحالية
+    drawSimpleTable("r-training-table", ["التاريخ", "الموضوع", "المشروع"], data.training, ["date", "topic", "project"]);
+    drawSimpleTable("r-ppe-table", ["التاريخ", "الصنف", "الكمية", "المشروع"], data.ppe, ["date", "item", "qty", "project"]);
+    drawSimpleTable("r-violations-table", ["التاريخ", "الوصف", "الجزاء", "المشروع"], data.violations, ["date", "desc", "penalty", "project"]);
 
     // إظهار المحتوى
     empReportContainer.style.display = "block";
     empPrintBtn.style.display = "block";
+
+    // 4. تشغيل لوحة متابعة البنود الشهرية الآلية (من 15 إلى 15)
+    window._currentViewingEmpId = info.id;
+    if (typeof window.loadEmployeeAutoKpi === "function") {
+      window.loadEmployeeAutoKpi(info.id);
+    }
   }
 
   function drawSimpleTable(containerId, headers, data, keys) {
@@ -18426,6 +18416,415 @@ document.addEventListener("click", function (e) {
       resBox.innerHTML = html;
     } catch (err) {
       resBox.innerHTML = `<p class="error-message" style="display:block;">${err.message}</p>`;
+    }
+  };
+})();
+// =================================================================
+// --- وحدة محرك الـ KPI الآلي 2027 (الباك دور + المتابعة الخضراء/الرمادية للموظف) ---
+// =================================================================
+(function () {
+  window._kpiAdminProfiles = [];
+  window._kpiAdminEmployees = [];
+  window._kpiAdminDirtyIds = new Set();
+  window._kpiCycleLastResults = [];
+  window._kpiCycleLastMeta = {};
+
+  function getDefaultCycleMonthStr() {
+    const now = new Date();
+    const d = now.getDate();
+    const target = new Date(now.getFullYear(), d >= 15 ? now.getMonth() + 1 : now.getMonth(), 1);
+    return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  // ---------------------------------------------------------------
+  // أولاً: لوحة متابعة البنود (أخضر / رمادي) داخل "ملف الموظف الشامل"
+  // ---------------------------------------------------------------
+  window.loadEmployeeAutoKpi = async function (empId) {
+    if (!empId) return;
+    const cycleInp = document.getElementById("emp-auto-kpi-cycle");
+    const box = document.getElementById("emp-auto-kpi-content");
+    if (!box) return;
+
+    if (cycleInp && !cycleInp.value) {
+      cycleInp.value = getDefaultCycleMonthStr();
+    }
+    const cycleMonth = cycleInp ? cycleInp.value : getDefaultCycleMonthStr();
+
+    box.innerHTML = '<p style="text-align:center; padding:15px; color:#555;"><i class="fas fa-spinner fa-spin"></i> جاري حساب بنود الدورة (من 15 إلى 15)...</p>';
+
+    try {
+      const res = await window.callApi("getEmployeeAutoKpi", { empId, cycleMonth }, true);
+      if (res.status !== "success") throw new Error(res.message);
+
+      const d = res.data;
+      if (d.isNA) {
+        box.innerHTML = `
+          <div style="text-align:center; padding:15px; background:#f8f9fa; border-radius:6px; color:#555; font-weight:bold;">
+            الدورة (${res.cycleRange}) — الحالة: <span class="badge" style="background:#e2e8f0; color:#334155;">معفى / غير متواجد (N/A)</span>
+          </div>`;
+        return;
+      }
+
+      const pctColor = d.percentage >= 85 ? "#28a745" : d.percentage >= 65 ? "#ff9800" : "#c8102e";
+
+      let html = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#f8f9fa; padding:12px 15px; border-radius:8px; margin-bottom:14px;">
+          <div>
+            <span style="color:#666; font-size:0.85rem;">نطاق الدورة:</span>
+            <strong style="color:#2c2a29; margin-right:4px;">${res.cycleRange}</strong>
+            <span style="margin:0 8px; color:#ccc;">|</span>
+            <span style="color:#666; font-size:0.85rem;">المعيار الوظيفي:</span>
+            <strong style="color:#0056b3; margin-right:4px;">${d.profileUsed}</strong>
+          </div>
+          <div style="font-size:1.05rem; font-weight:800; color:${pctColor};">
+            التقييم الحالي: ${d.scoreAchieved} / ${d.maxScore} (${d.percentage}%)
+          </div>
+        </div>
+
+        <div class="results-table-container">
+          <table class="results-table" style="font-size:0.9rem;">
+            <thead>
+              <tr>
+                <th style="width:65px; text-align:center;">الحالة</th>
+                <th>بند التقييم (KPI)</th>
+                <th style="text-align:center;">المحقق / المستهدف</th>
+                <th style="text-align:center;">الدرجة</th>
+              </tr>
+            </thead>
+            <tbody>`;
+
+      (d.items || []).forEach((it) => {
+        const isDone = it.status === "done";
+        const isGrace = it.status === "grace";
+
+        const iconHtml = isDone
+          ? `<i class="fas fa-check-circle" style="color:#28a745; font-size:1.35rem;" title="تم التنفيذ"></i>`
+          : `<i class="fas fa-check-circle" style="color:#cbd5e1; font-size:1.35rem;" title="${isGrace ? "مهلة نصف سنوية — لم يُقدّم بعد" : "لم يُنفّذ بعد"}"></i>`;
+
+        const rowBg = isDone ? "#f0fdf4" : "#ffffff";
+        const statusNote = isDone
+          ? `<span class="badge bg-success">تم التنفيذ</span>`
+          : isGrace
+            ? `<span class="badge" style="background:#e2e8f0; color:#475569;">قيد المهلة (6 أشهر)</span>`
+            : `<span class="badge" style="background:#f1f5f9; color:#64748b;">لم يتم بعد</span>`;
+
+        html += `
+          <tr style="background:${rowBg};">
+            <td style="text-align:center;">${iconHtml}</td>
+            <td style="font-weight:600; color:#2c2a29;">${it.desc}</td>
+            <td style="text-align:center;">
+              <div style="font-weight:700; margin-bottom:3px;">${it.actualText}</div>
+              ${statusNote}
+            </td>
+            <td style="text-align:center; font-weight:800; color:${isDone ? "#28a745" : "#475569"};">
+              ${it.earned} / ${it.weight}
+            </td>
+          </tr>`;
+      });
+
+      html += `</tbody></table></div>`;
+      box.innerHTML = html;
+    } catch (err) {
+      box.innerHTML = `<p class="error-message" style="display:block;">${err.message}</p>`;
+    }
+  };
+
+  // ---------------------------------------------------------------
+  // ثانياً: شاشة الباك دور وتخصيص المسميات واعتماد الدورة (KpiEngineAdmin)
+  // ---------------------------------------------------------------
+  window.switchKpiAdminTab = function (tab) {
+    const pDiv = document.getElementById("kpi-admin-tab-profiles");
+    const cDiv = document.getElementById("kpi-admin-tab-cycle");
+    const pBtn = document.getElementById("tab-btn-kpi-profiles");
+    const cBtn = document.getElementById("tab-btn-kpi-cycle");
+    if (!pDiv || !cDiv) return;
+
+    const isProfiles = tab === "profiles";
+    pDiv.style.display = isProfiles ? "flex" : "none";
+    cDiv.style.display = isProfiles ? "none" : "flex";
+    if (pBtn) pBtn.style.background = isProfiles ? "#c8102e" : "#2c2a29";
+    if (cBtn) cBtn.style.background = isProfiles ? "#2c2a29" : "#c8102e";
+  };
+
+  window.initKpiEngineAdminPage = async function () {
+    const cont = document.getElementById("kpi-adm-profiles-container");
+    if (!cont) return;
+    cont.innerHTML = '<p style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> جاري تحميل بيانات الموظفين ومعايير 2027...</p>';
+
+    try {
+      const res = await window.callApi("getAutoKpiAdminInit", {});
+      window._kpiAdminProfiles = res.profiles || [];
+      window._kpiAdminEmployees = res.employees || [];
+      window._kpiAdminDirtyIds = new Set();
+
+      const cycleInp = document.getElementById("kpi-adm-cycle-month");
+      if (cycleInp && !cycleInp.value) cycleInp.value = res.currentCycle || getDefaultCycleMonthStr();
+
+      // تعبئة قوائم المشاريع في التبويبين
+      const projects = [...new Set(window._kpiAdminEmployees.map((e) => e.project).filter(Boolean))].sort();
+      ["kpi-adm-proj-filter", "kpi-adm-cycle-proj"].forEach((id) => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        sel.innerHTML = '<option value="ALL">كل المشاريع</option>';
+        projects.forEach((p) => sel.add(new Option(p, p)));
+      });
+
+      window.renderKpiAdminProfilesTable();
+    } catch (err) {
+      cont.innerHTML = `<p class="error-message" style="display:block;">${err.message}</p>`;
+    }
+  };
+
+  window.renderKpiAdminProfilesTable = function () {
+    const cont = document.getElementById("kpi-adm-profiles-container");
+    if (!cont) return;
+
+    const q = (document.getElementById("kpi-adm-search")?.value || "").toLowerCase().trim();
+    const projF = document.getElementById("kpi-adm-proj-filter")?.value || "ALL";
+
+    const filtered = window._kpiAdminEmployees.filter((e) => {
+      if (projF !== "ALL" && e.project !== projF) return false;
+      if (q && !String(e.name).toLowerCase().includes(q) && !String(e.empId).includes(q)) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      cont.innerHTML = '<p style="text-align:center; padding:20px;">لا توجد نتائج مطابقة.</p>';
+      return;
+    }
+
+    const profiles = window._kpiAdminProfiles;
+
+    let html = `
+      <table class="results-table" style="font-size:0.86rem;">
+        <thead>
+          <tr>
+            <th>الكود</th>
+            <th>اسم الموظف</th>
+            <th>المشروع</th>
+            <th>المسمى في HR</th>
+            <th style="min-width:230px;">المعيار المُحاسب عليه (KPI Profile)</th>
+            <th style="min-width:155px;">وضع التقييم (باك دور)</th>
+            <th style="width:105px;">الدرجة الثابتة</th>
+            <th style="width:130px;">النطاق</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+    filtered.forEach((e) => {
+      const idx = window._kpiAdminEmployees.findIndex((x) => x.empId === e.empId);
+      const isDirty = window._kpiAdminDirtyIds.has(e.empId);
+
+      const profileOptions = [
+        `<option value="" ${!e.overrideJobTitle ? "selected" : ""}>تلقائي (${e.defaultProfile})</option>`,
+        ...profiles.map(
+          (p) => `<option value="${p}" ${e.overrideJobTitle === p ? "selected" : ""}>${p}</option>`
+        )
+      ].join("");
+
+      const isFixed = e.backdoorMode === "FIXED_SCORE";
+      const curCycle = document.getElementById("kpi-adm-cycle-month")?.value || getDefaultCycleMonthStr();
+
+      html += `
+        <tr id="kpi-adm-row-${idx}" style="${isDirty ? "background:#fffbeb;" : ""}">
+          <td><strong>${e.empId}</strong></td>
+          <td style="font-weight:700;">${e.name}</td>
+          <td>${e.project || "-"}</td>
+          <td style="color:#666; font-size:0.82rem;">${e.hrJobTitle || "-"}</td>
+          <td>
+            <select style="height:36px; padding:4px 8px;" onchange="window.updateKpiAdminField(${idx}, 'overrideJobTitle', this.value)">
+              ${profileOptions}
+            </select>
+          </td>
+          <td>
+            <select style="height:36px; padding:4px 8px; font-weight:600;" onchange="window.updateKpiAdminField(${idx}, 'backdoorMode', this.value)">
+              <option value="AUTO" ${e.backdoorMode === "AUTO" ? "selected" : ""}>آلي طبيعي (Auto)</option>
+              <option value="FIXED_SCORE" ${e.backdoorMode === "FIXED_SCORE" ? "selected" : ""}>درجة ثابتة (Backdoor)</option>
+              <option value="NA" ${e.backdoorMode === "NA" ? "selected" : ""}>معفى (N/A)</option>
+            </select>
+          </td>
+          <td>
+            <input type="number" step="0.5" min="0" max="70"
+                   value="${e.fixedScore !== "" ? e.fixedScore : ""}"
+                   placeholder="مثلاً 20"
+                   ${isFixed ? "" : "disabled"}
+                   style="height:36px; text-align:center; font-weight:bold; ${isFixed ? "border:2px solid #c8102e; background:#fff;" : "background:#f1f5f9;"}"
+                   oninput="window.updateKpiAdminField(${idx}, 'fixedScore', this.value)" />
+          </td>
+          <td>
+            <select style="height:36px; padding:4px 8px;" onchange="window.updateKpiAdminField(${idx}, 'applyScope', this.value)">
+              <option value="ALL" ${e.applyScope === "ALL" ? "selected" : ""}>دائم كل شهر</option>
+              <option value="${curCycle}" ${e.applyScope !== "ALL" ? "selected" : ""}>دورة ${e.applyScope !== "ALL" ? e.applyScope : curCycle}</option>
+            </select>
+          </td>
+        </tr>`;
+    });
+
+    html += "</tbody></table>";
+    cont.innerHTML = html;
+  };
+
+  window.updateKpiAdminField = function (idx, field, val) {
+    const emp = window._kpiAdminEmployees[idx];
+    if (!emp) return;
+    emp[field] = val;
+    window._kpiAdminDirtyIds.add(emp.empId);
+
+    if (field === "backdoorMode") {
+      if (val === "FIXED_SCORE" && emp.fixedScore === "") {
+        const effProf = emp.overrideJobTitle || emp.defaultProfile;
+        emp.fixedScore = String(effProf).startsWith("HSE") || String(effProf).includes("Team Leader") ? 70 : 20;
+      }
+      window.renderKpiAdminProfilesTable();
+    } else {
+      const tr = document.getElementById(`kpi-adm-row-${idx}`);
+      if (tr) tr.style.background = "#fffbeb";
+    }
+  };
+
+  window.saveAllKpiAdminConfigs = async function () {
+    const dirtyIds = Array.from(window._kpiAdminDirtyIds);
+    if (dirtyIds.length === 0) {
+      alert("لم تقم بأي تعديلات جديدة للحفظ.");
+      return;
+    }
+
+    const payloadList = dirtyIds
+      .map((id) => window._kpiAdminEmployees.find((e) => e.empId === id))
+      .filter(Boolean)
+      .map((e) => ({
+        empId: e.empId,
+        empName: e.name,
+        overrideJobTitle: e.overrideJobTitle,
+        backdoorMode: e.backdoorMode,
+        fixedScore: e.fixedScore,
+        applyScope: e.applyScope
+      }));
+
+    try {
+      const res = await window.callApi("saveKpiAdminConfigs", { configs: payloadList });
+      window._kpiAdminDirtyIds.clear();
+      window.showMessage(document.getElementById("kpi-adm-msg"), res.message, true);
+      window.renderKpiAdminProfilesTable();
+    } catch (err) {
+      alert("خطأ أثناء الحفظ: " + err.message);
+    }
+  };
+
+  // معاينة حساب الدورة بالكامل (15 إلى 15)
+  window.runAutoKpiCyclePreview = async function () {
+    const cycleMonth = document.getElementById("kpi-adm-cycle-month")?.value || getDefaultCycleMonthStr();
+    const projectFilter = document.getElementById("kpi-adm-cycle-proj")?.value || "ALL";
+    const cont = document.getElementById("kpi-adm-cycle-results");
+    const banner = document.getElementById("kpi-adm-cycle-banner");
+
+    cont.innerHTML = '<p style="text-align:center; padding:25px;"><i class="fas fa-spinner fa-spin"></i> جاري تجميع سجلات الدورة من جميع الشيتات...</p>';
+
+    try {
+      const res = await window.callApi("calculateAutoKpiCycle", { cycleMonth, projectFilter });
+      const list = res.results || [];
+      window._kpiCycleLastResults = list;
+      window._kpiCycleLastMeta = { cycleMonth: res.cycleMonth, cycleRange: res.cycleRange };
+
+      if (banner) {
+        banner.style.display = "block";
+        banner.innerHTML = `<i class="fas fa-calendar-alt"></i> دورة (${res.cycleMonth}) — الفترة من: ${res.cycleRange} | إجمالي الموظفين: ${list.length}`;
+      }
+      const expBtn = document.getElementById("kpi-adm-export-xlsx-btn");
+      const arcBtn = document.getElementById("kpi-adm-archive-btn");
+      if (expBtn) expBtn.style.display = list.length ? "inline-flex" : "none";
+      if (arcBtn) arcBtn.style.display = list.length ? "inline-flex" : "none";
+
+      if (list.length === 0) {
+        cont.innerHTML = '<p style="text-align:center; padding:20px;">لا توجد بيانات.</p>';
+        return;
+      }
+
+      let html = `
+        <table class="results-table" style="font-size:0.88rem;">
+          <thead>
+            <tr>
+              <th>الكود</th>
+              <th>اسم الموظف</th>
+              <th>المشروع</th>
+              <th>المعيار الوظيفي</th>
+              <th style="text-align:center;">الدرجة المحققة</th>
+              <th style="text-align:center;">الدرجة القصوى</th>
+              <th style="text-align:center;">النسبة</th>
+              <th style="text-align:center;">البنود (✅ / الكل)</th>
+            </tr>
+          </thead>
+          <tbody>`;
+
+      list.forEach((r) => {
+        const doneCnt = (r.items || []).filter((i) => i.status === "done").length;
+        const totCnt = (r.items || []).length;
+        const badgeCls = r.isNA ? "bg-secondary" : r.percentage >= 85 ? "bg-success" : r.percentage >= 65 ? "bg-warning" : "bg-danger";
+
+        html += `
+          <tr>
+            <td><strong>${r.empId}</strong></td>
+            <td style="font-weight:700;">${r.empName}</td>
+            <td>${r.project || "-"}</td>
+            <td style="color:#0056b3;">${r.profileUsed}</td>
+            <td style="text-align:center; font-weight:800;">${r.scoreAchieved}</td>
+            <td style="text-align:center;">${r.maxScore}</td>
+            <td style="text-align:center;"><span class="badge ${badgeCls}">${r.isNA ? "N/A" : r.percentage + "%"}</span></td>
+            <td style="text-align:center;">${r.isNA ? "-" : `${doneCnt} / ${totCnt}`}</td>
+          </tr>`;
+      });
+
+      html += "</tbody></table>";
+      cont.innerHTML = html;
+    } catch (err) {
+      cont.innerHTML = `<p class="error-message" style="display:block;">${err.message}</p>`;
+    }
+  };
+
+  // تصدير نتائج الدورة إلى Excel جاهز للـ HR
+  window.exportAutoKpiCycleExcel = async function () {
+    if (typeof ExcelJS === "undefined") { alert("مكتبة ExcelJS غير محملة."); return; }
+    const list = window._kpiCycleLastResults || [];
+    if (list.length === 0) return;
+
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Auto_KPI_2027");
+    ws.views = [{ rightToLeft: true }];
+
+    ws.addRow(["كود الموظف", "اسم الموظف", "المشروع", "المعيار الوظيفي", "الدرجة المحققة", "الدرجة القصوى", "النسبة %", "نطاق الدورة"]);
+    ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFC8102E" } };
+
+    list.forEach((r) => {
+      ws.addRow([
+        r.empId, r.empName, r.project, r.profileUsed,
+        r.scoreAchieved, r.maxScore, r.isNA ? "N/A" : `${r.percentage}%`,
+        window._kpiCycleLastMeta.cycleRange || ""
+      ]);
+    });
+
+    ws.columns.forEach((col) => { col.width = 22; });
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `HSE_Auto_KPI_${window._kpiCycleLastMeta.cycleMonth || "Cycle"}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // اعتماد وأرشفة الدورة رسمياً
+  window.archiveAutoKpiCycleNow = async function () {
+    const cycleMonth = window._kpiCycleLastMeta.cycleMonth || document.getElementById("kpi-adm-cycle-month")?.value;
+    if (!cycleMonth) return;
+    if (!confirm(`هل تريد اعتماد وأرشفة درجات دورة (${cycleMonth}) نهائياً في قاعدة البيانات؟`)) return;
+
+    try {
+      const res = await window.callApi("archiveAutoKpiCycle", { cycleMonth });
+      alert("✅ " + res.message);
+    } catch (err) {
+      alert("❌ " + err.message);
     }
   };
 })();

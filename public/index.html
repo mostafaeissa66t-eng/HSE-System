@@ -15,6 +15,7 @@
             rel="stylesheet"
             href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
         />
+        <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
     </head>
     <body>
         <div id="loader-overlay">
@@ -754,7 +755,51 @@
                                     <b>"حفظ واعتماد الجولة بالكامل"</b>.
                                 </span>
                             </div>
-
+                            <!-- [جديد]: تسجيل حضور الجولة (يظهر فقط في Weekly Walk Down و Monthly Site Tour) -->
+                            <div
+                                id="obs-tour-attendees-box"
+                                style="
+                                    display: none;
+                                    background: #fff8f8;
+                                    border: 1px solid #f5c2c7;
+                                    border-radius: 8px;
+                                    padding: 15px;
+                                    margin-bottom: 18px;
+                                "
+                            >
+                                <h4 style="margin-top: 0; color: #c8102e;">
+                                    <i class="fas fa-users"></i> المشاركون في الجولة (الحضور لحساب الـ KPI)
+                                    (<span id="obs-tour-att-count">0</span>)
+                                </h4>
+                                <div class="form-group">
+                                    <label>إضافة مشارك في الجولة:</label>
+                                    <input
+                                        type="text"
+                                        id="obs-tour-emp-trigger"
+                                        readonly
+                                        onclick="window.openObsTourEmpSelector()"
+                                        placeholder="اضغط لاختيار موظف مشارك في الجولة..."
+                                        style="
+                                            cursor: pointer;
+                                            background-color: #fff !important;
+                                            border: 2px solid #c8102e;
+                                        "
+                                    />
+                                </div>
+                                <div class="form-group checkbox-group">
+                                    <input type="checkbox" id="obs-tour-show-all-emp" />
+                                    <label
+                                        for="obs-tour-show-all-emp"
+                                        style="font-weight: normal; color: #555"
+                                        >عرض موظفي باقي المشاريع (زيارة)</label
+                                    >
+                                </div>
+                                <div id="obs-tour-attendees-list" style="margin-top: 10px;">
+                                    <p style="text-align: center; color: #777; font-size: 0.9rem;">
+                                        لم يتم إضافة مشاركين بعد... (سيتم احتسابك تلقائياً كمسجل للجولة)
+                                    </p>
+                                </div>
+                            </div>
                             <div class="form-group">
                                 <label
                                     for="obs-location-detail"
@@ -811,6 +856,46 @@
                                     rows="3"
                                     required
                                 ></textarea>
+                            </div>
+
+                            <div
+                                class="form-group"
+                                style="
+                                    border: 2px dashed #ccc;
+                                    padding: 15px;
+                                    text-align: center;
+                                    border-radius: 8px;
+                                    background: #fcfcfc;
+                                "
+                            >
+                                <label
+                                    for="obs-photo-input"
+                                    class="required"
+                                    style="
+                                        font-size: 1em;
+                                        color: #c8102e;
+                                        cursor: pointer;
+                                        margin: 0;
+                                    "
+                                >
+                                    <i
+                                        class="fas fa-camera"
+                                        style="
+                                            font-size: 1.6em;
+                                            display: block;
+                                            margin-bottom: 6px;
+                                        "
+                                    ></i>
+                                    التقط أو اختر صورة الملاحظة (تُضغط تلقائياً قبل الحفظ)
+                                </label>
+                                <input
+                                    type="file"
+                                    id="obs-photo-input"
+                                    accept="image/*"
+                                    style="display: none"
+                                    onchange="window.handleObsPhotoSelect(this)"
+                                />
+                                <div id="obs-photo-preview" style="margin-top: 10px"></div>
                             </div>
 
                             <div
@@ -3689,7 +3774,47 @@
                                 <p>متوسط الأداء (KPI)</p>
                             </div>
                         </div>
-
+<!-- لوحة متابعة مؤشرات الأداء الشهري الآلي 2027 (دورة 15 إلى 15) -->
+                        <div
+                            id="emp-auto-kpi-box"
+                            style="
+                                margin-top: 20px;
+                                background: #ffffff;
+                                border: 1px solid #dee2e6;
+                                border-right: 5px solid #c8102e;
+                                border-radius: 8px;
+                                padding: 18px;
+                            "
+                        >
+                            <div
+                                style="
+                                    display: flex;
+                                    justify-content: space-between;
+                                    align-items: center;
+                                    flex-wrap: wrap;
+                                    gap: 10px;
+                                    margin-bottom: 14px;
+                                    border-bottom: 1px solid #eee;
+                                    padding-bottom: 10px;
+                                "
+                            >
+                                <h3 style="margin: 0; color: #c8102e; font-size: 1.1rem">
+                                    <i class="fas fa-tasks"></i> متابعة بنود الـ KPI الشهرية (من 15 إلى 15)
+                                </h3>
+                                <div class="no-print" style="display: flex; align-items: center; gap: 8px">
+                                    <label style="margin: 0; font-weight: 600; font-size: 0.9rem">الدورة:</label>
+                                    <input
+                                        type="month"
+                                        id="emp-auto-kpi-cycle"
+                                        style="height: 36px; padding: 4px 10px; border: 1px solid #ccc; border-radius: 6px"
+                                        onchange="window.loadEmployeeAutoKpi(window._currentViewingEmpId)"
+                                    />
+                                </div>
+                            </div>
+                            <div id="emp-auto-kpi-content">
+                                <p style="text-align: center; color: #666">جاري حساب مؤشرات الدورة...</p>
+                            </div>
+                        </div>
                         <hr class="divider" />
 
                         <h3 class="section-title">
@@ -8199,7 +8324,424 @@
                         </div>
                     </div>
                 </section>
+<!-- ========================================== -->
+<!-- قسم الفحوصات الميدانية (Checklists Module) -->
+<!-- ========================================== -->
 
+<!-- 1. تسجيل نموذج فحص ميداني جديد -->
+<section id="NewFieldChecklist" class="page-section" style="display: none">
+    <h2><i class="fas fa-camera"></i> تسجيل نموذج فحص ميداني (Checklists)</h2>
+
+    <form id="field-checklist-form" class="app-form">
+        <div class="form-row">
+            <div class="form-group">
+                <label for="chk-project" class="required">المشروع:</label>
+                <select id="chk-project" required></select>
+            </div>
+            <div class="form-group">
+                <label for="chk-date" class="required">التاريخ:</label>
+                <input type="date" id="chk-date" required />
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="chk-type" class="required">نوع النموذج / الفحص:</label>
+            <select id="chk-type" required>
+                <option value="">-- اختر نوع الفحص --</option>
+                <option value="فحص عدد كهربائية (Power Tools)">
+                    فحص عدد كهربائية (ECTSF.32 - Power Tools)
+                </option>
+                <option value="فحص سيارة خفيفة (Light Vehicle)">
+                    فحص سيارة خفيفة (ECTSF.38 - Light Vehicles)
+                </option>
+                <option value="فحص نظافة وترتيب (Housekeeping)">
+                    فحص نظافة وترتيب (ECTSF.22 - Housekeeping)
+                </option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="required">الموظف / الفني / السائق (للـ KPI):</label>
+            <input
+                type="text"
+                id="chk-emp-name-display"
+                readonly
+                onclick="window.openChkEmpSelector()"
+                placeholder="اضغط لاختيار الموظف من القائمة..."
+                class="popup-input-style"
+                required
+            />
+            <input type="hidden" id="chk-emp-id-hidden" />
+        </div>
+
+        <div class="form-group checkbox-group">
+            <input type="checkbox" id="chk-show-all-emp" />
+            <label
+                for="chk-show-all-emp"
+                style="font-weight: normal; color: #555"
+                >عرض موظفي باقي المشاريع (زيارة)</label
+            >
+        </div>
+
+        <!-- رفع صور النموذج بنفس تصميم قسم المقاولين -->
+        <div
+            class="form-group"
+            style="
+                border: 2px dashed #ccc;
+                padding: 20px;
+                text-align: center;
+                border-radius: 10px;
+                background: #fcfcfc;
+            "
+        >
+            <label
+                for="chk-photos-input"
+                class="required"
+                style="font-size: 1.05em; color: #c8102e; cursor: pointer"
+            >
+                <i
+                    class="fas fa-cloud-upload-alt"
+                    style="font-size: 2em; display: block; margin-bottom: 8px"
+                ></i>
+                اختر أو التقط صور النموذج (صورة واحدة أو صفحتين)
+            </label>
+            <small style="color: #666; display: block; margin-top: 4px"
+                >يتم ضغط الصور تلقائياً قبل الرفع مع الحفاظ على وضوح الكتابة</small
+            >
+            <input
+                type="file"
+                id="chk-photos-input"
+                accept="image/*"
+                multiple
+                style="display: none"
+                onchange="window.handleChkPhotosSelect(this)"
+            />
+            <div
+                id="chk-photos-preview"
+                style="
+                    display: flex;
+                    flex-wrap: wrap;
+                    justify-content: center;
+                    gap: 12px;
+                    margin-top: 12px;
+                "
+            ></div>
+        </div>
+
+        <!-- اختيار Info أم Action بنفس تصميم الملاحظات و NCR -->
+        <div
+            class="form-group"
+            style="
+                background: #f9f9f9;
+                padding: 12px 15px;
+                border-radius: 6px;
+                border: 1px solid #ddd;
+            "
+        >
+            <label class="required">حالة الملاحظات بالنموذج:</label>
+            <div
+                class="radio-group"
+                style="
+                    display: flex;
+                    gap: 25px;
+                    margin-top: 8px;
+                    flex-wrap: wrap;
+                "
+            >
+                <div style="display: flex; align-items: center; gap: 8px">
+                    <input
+                        type="radio"
+                        name="chk-entry-mode"
+                        id="chk-mode-info"
+                        value="Info"
+                        checked
+                        onchange="window.toggleChkActionFields()"
+                        style="width: auto; height: auto"
+                    />
+                    <label
+                        for="chk-mode-info"
+                        style="margin: 0; cursor: pointer; color: #28a745"
+                        >سليم / للعلم والإحاطة (Info)</label
+                    >
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px">
+                    <input
+                        type="radio"
+                        name="chk-entry-mode"
+                        id="chk-mode-action"
+                        value="Action"
+                        onchange="window.toggleChkActionFields()"
+                        style="width: auto; height: auto"
+                    />
+                    <label
+                        for="chk-mode-action"
+                        style="margin: 0; cursor: pointer; color: #c8102e"
+                        >يوجد ملاحظة تحتاج متابعة وإغلاق (Action)</label
+                    >
+                </div>
+            </div>
+        </div>
+
+        <!-- تفاصيل الملاحظة (تظهر فقط في حالة Action) -->
+        <div
+            id="chk-action-fields"
+            style="
+                display: none;
+                background: #fff5f5;
+                border: 1px solid #f5c6cb;
+                border-right: 4px solid #c8102e;
+                border-radius: 6px;
+                padding: 15px;
+                margin-bottom: 15px;
+            "
+        >
+            <div class="form-group">
+                <label for="chk-comment" class="required"
+                    >الملاحظة / الإجراء المطلوب:</label
+                >
+                <textarea
+                    id="chk-comment"
+                    rows="3"
+                    placeholder="اكتب تفاصيل الملاحظة أو العطل المطلوب إصلاحه..."
+                ></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="chk-responsible" class="required"
+                        >المسؤول عن التنفيذ:</label
+                    >
+                    <input
+                        type="text"
+                        id="chk-responsible"
+                        placeholder="اسم المهندس / المشرف / المقاول المسؤول"
+                    />
+                </div>
+                <div class="form-group">
+                    <label for="chk-target-date" class="required"
+                        >تاريخ التنفيذ المستهدف:</label
+                    >
+                    <input type="date" id="chk-target-date" />
+                </div>
+            </div>
+        </div>
+
+        <button
+            type="submit"
+            id="chk-save-btn"
+            class="btn"
+            style="width: 100%; margin-top: 10px"
+        >
+            <i class="fas fa-cloud-upload-alt"></i> حفظ النموذج ورفع الصور
+        </button>
+        <p
+            id="chk-save-msg"
+            class="success-message"
+            style="display: none"
+        ></p>
+    </form>
+</section>
+
+<!-- 2. متابعة ملاحظات الفحوصات المفتوحة -->
+<section id="OpenFieldChecklists" class="page-section" style="display: none">
+    <h2><i class="fas fa-tasks"></i> متابعة ملاحظات الفحوصات المفتوحة</h2>
+    <div class="app-form">
+        <button
+            type="button"
+            class="btn btn-secondary"
+            onclick="window.loadOpenFieldChecklists()"
+            style="margin-bottom: 15px"
+        >
+            <i class="fas fa-sync"></i> تحديث القائمة
+        </button>
+        <div id="open-checklists-container" class="results-table-container">
+            <p style="text-align: center">جاري التحميل...</p>
+        </div>
+    </div>
+</section>
+
+<!-- 3. سجل الفحوصات الميدانية -->
+<section id="FieldChecklistsLog" class="page-section" style="display: none">
+    <h2><i class="fas fa-archive"></i> سجل الفحوصات الميدانية</h2>
+    <div class="app-form">
+        <div class="filter-controls">
+            <div class="form-group">
+                <label>المشروع:</label>
+                <select id="mon-chk-project">
+                    <option value="ALL_ACCESSIBLE">الكل</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>نوع الفحص:</label>
+                <select id="mon-chk-type">
+                    <option value="ALL">الكل</option>
+                    <option value="فحص عدد كهربائية (Power Tools)">
+                        فحص عدد كهربائية (Power Tools)
+                    </option>
+                    <option value="فحص سيارة خفيفة (Light Vehicle)">
+                        فحص سيارة خفيفة (Light Vehicle)
+                    </option>
+                    <option value="فحص نظافة وترتيب (Housekeeping)">
+                        فحص نظافة وترتيب (Housekeeping)
+                    </option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>الحالة:</label>
+                <select id="mon-chk-status">
+                    <option value="ALL">الكل</option>
+                    <option value="Open">مفتوح (Open)</option>
+                    <option value="Closed">مغلق (Closed)</option>
+                    <option value="Info">للعلم فقط (Info)</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>من:</label>
+                    <input type="date" id="mon-chk-from" />
+                </div>
+                <div class="form-group">
+                    <label>إلى:</label>
+                    <input type="date" id="mon-chk-to" />
+                </div>
+            </div>
+            <button
+                type="button"
+                class="btn"
+                onclick="window.searchFieldChecklists()"
+            >
+                <i class="fas fa-search"></i> بحث
+            </button>
+        </div>
+
+        <div id="mon-chk-results" class="results-table-container">
+            <p style="text-align: center; padding: 20px; color: #666">
+                حدد معايير البحث...
+            </p>
+        </div>
+    </div>
+</section>
+<!-- ========================================== -->
+                <!-- شاشة إدارة محرك الـ KPI الآلي 2027 والباك دور -->
+                <!-- ========================================== -->
+                <section id="KpiEngineAdmin" class="page-section" style="display: none">
+                    <h2>
+                        <i class="fas fa-sliders-h"></i> إدارة محرك الـ KPI الآلي 2027 (التخصيص والاعتماد)
+                    </h2>
+
+                    <!-- شريط التنقل بين التبويبين -->
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px">
+                        <button
+                            type="button"
+                            id="tab-btn-kpi-profiles"
+                            class="btn"
+                            onclick="window.switchKpiAdminTab('profiles')"
+                        >
+                            <i class="fas fa-user-cog"></i> تخصيص المسميات والباك دور
+                        </button>
+                        <button
+                            type="button"
+                            id="tab-btn-kpi-cycle"
+                            class="btn btn-secondary"
+                            style="background: #2c2a29"
+                            onclick="window.switchKpiAdminTab('cycle')"
+                        >
+                            <i class="fas fa-calculator"></i> حساب واعتماد الدورة (15 إلى 15)
+                        </button>
+                    </div>
+
+                    <!-- تبويب 1: قائمة الموظفين (اختيار المسمى من Drop List + الباك دور) -->
+                    <div id="kpi-admin-tab-profiles" class="app-form">
+                        <div class="filter-controls">
+                            <div class="form-group">
+                                <label>بحث بالاسم أو الكود:</label>
+                                <input
+                                    type="text"
+                                    id="kpi-adm-search"
+                                    placeholder="اكتب اسم الموظف أو الكود..."
+                                    oninput="window.renderKpiAdminProfilesTable()"
+                                />
+                            </div>
+                            <div class="form-group">
+                                <label>المشروع:</label>
+                                <select id="kpi-adm-proj-filter" onchange="window.renderKpiAdminProfilesTable()">
+                                    <option value="ALL">كل المشاريع</option>
+                                </select>
+                            </div>
+                            <button
+                                type="button"
+                                class="btn"
+                                id="kpi-adm-save-all-btn"
+                                style="background: #28a745"
+                                onclick="window.saveAllKpiAdminConfigs()"
+                            >
+                                <i class="fas fa-save"></i> حفظ كل التعديلات
+                            </button>
+                        </div>
+
+                        <p id="kpi-adm-msg" class="success-message" style="display: none"></p>
+
+                        <div id="kpi-adm-profiles-container" class="results-table-container">
+                            <p style="text-align: center; padding: 20px">جاري تحميل قائمة الموظفين...</p>
+                        </div>
+                    </div>
+
+                    <!-- تبويب 2: حساب ومعاينة وتصدير واعتماد دورة (15 إلى 15) -->
+                    <div id="kpi-admin-tab-cycle" class="app-form" style="display: none">
+                        <div class="filter-controls">
+                            <div class="form-group">
+                                <label>شهر الدورة (من 15 الشهر السابق إلى 15 الشهر المختار):</label>
+                                <input type="month" id="kpi-adm-cycle-month" />
+                            </div>
+                            <div class="form-group">
+                                <label>فلترة المشروع:</label>
+                                <select id="kpi-adm-cycle-proj">
+                                    <option value="ALL">كل المشاريع</option>
+                                </select>
+                            </div>
+                            <button type="button" class="btn" onclick="window.runAutoKpiCyclePreview()">
+                                <i class="fas fa-play"></i> حساب ومعاينة الدورة
+                            </button>
+                            <button
+                                type="button"
+                                id="kpi-adm-export-xlsx-btn"
+                                class="btn"
+                                style="background: #1d6f42; display: none"
+                                onclick="window.exportAutoKpiCycleExcel()"
+                            >
+                                <i class="fas fa-file-excel"></i> تصدير Excel
+                            </button>
+                            <button
+                                type="button"
+                                id="kpi-adm-archive-btn"
+                                class="btn"
+                                style="background: #2c2a29; display: none"
+                                onclick="window.archiveAutoKpiCycleNow()"
+                            >
+                                <i class="fas fa-lock"></i> اعتماد وأرشفة الدورة
+                            </button>
+                        </div>
+
+                        <div
+                            id="kpi-adm-cycle-banner"
+                            style="
+                                display: none;
+                                background: #e8f4fd;
+                                border-right: 4px solid #0056b3;
+                                padding: 10px 15px;
+                                border-radius: 6px;
+                                margin-bottom: 12px;
+                                font-weight: bold;
+                                color: #0056b3;
+                            "
+                        ></div>
+
+                        <div id="kpi-adm-cycle-results" class="results-table-container">
+                            <p style="text-align: center; padding: 20px; color: #666">
+                                اختر شهر الدورة واضغط "حساب ومعاينة الدورة"...
+                            </p>
+                        </div>
+                    </div>
+                </section>
                 <!-- نافذة بوب أب اختيار موظف للاجتماع (مطابقة لبوب أب التدريب) -->
                 <div
                     id="mtg-emp-modal"
@@ -8459,6 +9001,36 @@
                         </div>
                         <div
                             id="ncrvio-emp-list-container"
+                            class="modal-scroll-area"
+                        ></div>
+                    </div>
+                </div>
+                <!-- نافذة بوب أب اختيار المشاركين في الجولة (Walk Down / Site Tour) -->
+                <div
+                    id="obs-tour-emp-modal"
+                    class="modal"
+                    onclick="if(event.target == this) window.closeObsTourEmpSelector()"
+                >
+                    <div class="modal-content worker-selection-modal">
+                        <span
+                            class="close-modal"
+                            onclick="window.closeObsTourEmpSelector()"
+                            >&times;</span
+                        >
+                        <h3 style="text-align: center; color: var(--primary-color)">
+                            <i class="fas fa-walking"></i> اختيار المشاركين في الجولة
+                        </h3>
+                        <div class="form-group" style="margin-bottom: 15px">
+                            <input
+                                type="text"
+                                id="obs-tour-emp-search-box"
+                                placeholder="ابحث بالاسم أو الكود..."
+                                oninput="window.filterObsTourEmpList()"
+                                class="search-input-fancy"
+                            />
+                        </div>
+                        <div
+                            id="obs-tour-emp-list-container"
                             class="modal-scroll-area"
                         ></div>
                     </div>

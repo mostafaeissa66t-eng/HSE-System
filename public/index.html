@@ -3774,7 +3774,47 @@
                                 <p>متوسط الأداء (KPI)</p>
                             </div>
                         </div>
-
+<!-- لوحة متابعة مؤشرات الأداء الشهري الآلي 2027 (دورة 15 إلى 15) -->
+                        <div
+                            id="emp-auto-kpi-box"
+                            style="
+                                margin-top: 20px;
+                                background: #ffffff;
+                                border: 1px solid #dee2e6;
+                                border-right: 5px solid #c8102e;
+                                border-radius: 8px;
+                                padding: 18px;
+                            "
+                        >
+                            <div
+                                style="
+                                    display: flex;
+                                    justify-content: space-between;
+                                    align-items: center;
+                                    flex-wrap: wrap;
+                                    gap: 10px;
+                                    margin-bottom: 14px;
+                                    border-bottom: 1px solid #eee;
+                                    padding-bottom: 10px;
+                                "
+                            >
+                                <h3 style="margin: 0; color: #c8102e; font-size: 1.1rem">
+                                    <i class="fas fa-tasks"></i> متابعة بنود الـ KPI الشهرية (من 15 إلى 15)
+                                </h3>
+                                <div class="no-print" style="display: flex; align-items: center; gap: 8px">
+                                    <label style="margin: 0; font-weight: 600; font-size: 0.9rem">الدورة:</label>
+                                    <input
+                                        type="month"
+                                        id="emp-auto-kpi-cycle"
+                                        style="height: 36px; padding: 4px 10px; border: 1px solid #ccc; border-radius: 6px"
+                                        onchange="window.loadEmployeeAutoKpi(window._currentViewingEmpId)"
+                                    />
+                                </div>
+                            </div>
+                            <div id="emp-auto-kpi-content">
+                                <p style="text-align: center; color: #666">جاري حساب مؤشرات الدورة...</p>
+                            </div>
+                        </div>
                         <hr class="divider" />
 
                         <h3 class="section-title">
@@ -8580,6 +8620,128 @@
         </div>
     </div>
 </section>
+<!-- ========================================== -->
+                <!-- شاشة إدارة محرك الـ KPI الآلي 2027 والباك دور -->
+                <!-- ========================================== -->
+                <section id="KpiEngineAdmin" class="page-section" style="display: none">
+                    <h2>
+                        <i class="fas fa-sliders-h"></i> إدارة محرك الـ KPI الآلي 2027 (التخصيص والاعتماد)
+                    </h2>
+
+                    <!-- شريط التنقل بين التبويبين -->
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px">
+                        <button
+                            type="button"
+                            id="tab-btn-kpi-profiles"
+                            class="btn"
+                            onclick="window.switchKpiAdminTab('profiles')"
+                        >
+                            <i class="fas fa-user-cog"></i> تخصيص المسميات والباك دور
+                        </button>
+                        <button
+                            type="button"
+                            id="tab-btn-kpi-cycle"
+                            class="btn btn-secondary"
+                            style="background: #2c2a29"
+                            onclick="window.switchKpiAdminTab('cycle')"
+                        >
+                            <i class="fas fa-calculator"></i> حساب واعتماد الدورة (15 إلى 15)
+                        </button>
+                    </div>
+
+                    <!-- تبويب 1: قائمة الموظفين (اختيار المسمى من Drop List + الباك دور) -->
+                    <div id="kpi-admin-tab-profiles" class="app-form">
+                        <div class="filter-controls">
+                            <div class="form-group">
+                                <label>بحث بالاسم أو الكود:</label>
+                                <input
+                                    type="text"
+                                    id="kpi-adm-search"
+                                    placeholder="اكتب اسم الموظف أو الكود..."
+                                    oninput="window.renderKpiAdminProfilesTable()"
+                                />
+                            </div>
+                            <div class="form-group">
+                                <label>المشروع:</label>
+                                <select id="kpi-adm-proj-filter" onchange="window.renderKpiAdminProfilesTable()">
+                                    <option value="ALL">كل المشاريع</option>
+                                </select>
+                            </div>
+                            <button
+                                type="button"
+                                class="btn"
+                                id="kpi-adm-save-all-btn"
+                                style="background: #28a745"
+                                onclick="window.saveAllKpiAdminConfigs()"
+                            >
+                                <i class="fas fa-save"></i> حفظ كل التعديلات
+                            </button>
+                        </div>
+
+                        <p id="kpi-adm-msg" class="success-message" style="display: none"></p>
+
+                        <div id="kpi-adm-profiles-container" class="results-table-container">
+                            <p style="text-align: center; padding: 20px">جاري تحميل قائمة الموظفين...</p>
+                        </div>
+                    </div>
+
+                    <!-- تبويب 2: حساب ومعاينة وتصدير واعتماد دورة (15 إلى 15) -->
+                    <div id="kpi-admin-tab-cycle" class="app-form" style="display: none">
+                        <div class="filter-controls">
+                            <div class="form-group">
+                                <label>شهر الدورة (من 15 الشهر السابق إلى 15 الشهر المختار):</label>
+                                <input type="month" id="kpi-adm-cycle-month" />
+                            </div>
+                            <div class="form-group">
+                                <label>فلترة المشروع:</label>
+                                <select id="kpi-adm-cycle-proj">
+                                    <option value="ALL">كل المشاريع</option>
+                                </select>
+                            </div>
+                            <button type="button" class="btn" onclick="window.runAutoKpiCyclePreview()">
+                                <i class="fas fa-play"></i> حساب ومعاينة الدورة
+                            </button>
+                            <button
+                                type="button"
+                                id="kpi-adm-export-xlsx-btn"
+                                class="btn"
+                                style="background: #1d6f42; display: none"
+                                onclick="window.exportAutoKpiCycleExcel()"
+                            >
+                                <i class="fas fa-file-excel"></i> تصدير Excel
+                            </button>
+                            <button
+                                type="button"
+                                id="kpi-adm-archive-btn"
+                                class="btn"
+                                style="background: #2c2a29; display: none"
+                                onclick="window.archiveAutoKpiCycleNow()"
+                            >
+                                <i class="fas fa-lock"></i> اعتماد وأرشفة الدورة
+                            </button>
+                        </div>
+
+                        <div
+                            id="kpi-adm-cycle-banner"
+                            style="
+                                display: none;
+                                background: #e8f4fd;
+                                border-right: 4px solid #0056b3;
+                                padding: 10px 15px;
+                                border-radius: 6px;
+                                margin-bottom: 12px;
+                                font-weight: bold;
+                                color: #0056b3;
+                            "
+                        ></div>
+
+                        <div id="kpi-adm-cycle-results" class="results-table-container">
+                            <p style="text-align: center; padding: 20px; color: #666">
+                                اختر شهر الدورة واضغط "حساب ومعاينة الدورة"...
+                            </p>
+                        </div>
+                    </div>
+                </section>
                 <!-- نافذة بوب أب اختيار موظف للاجتماع (مطابقة لبوب أب التدريب) -->
                 <div
                     id="mtg-emp-modal"

@@ -3314,8 +3314,9 @@ document.addEventListener("DOMContentLoaded", function () {
       r.addEventListener("change", toggleObsContractor),
     );
   }
-// 4. جدول سجل تقارير الخطر المستقل (Hazards)
+  // 4. جدول سجل تقارير الخطر المستقل (Hazards) مع عرض صورة التقرير وصورة الخطر
   function renderHazardsTable(data, container) {
+    window._lastMonHazData = data || [];
     if (!data || data.length === 0) {
       container.innerHTML = '<p style="text-align:center;">لا توجد نتائج.</p>';
       return;
@@ -3329,12 +3330,13 @@ document.addEventListener("DOMContentLoaded", function () {
                   <th>المسجل</th>
                   <th>المشروع</th>
                   <th>الوصف</th>
+                  <th>الصور</th>
                   <th>الحالة</th>
               </tr>
           </thead>
           <tbody>`;
 
-    data.forEach((row) => {
+    data.forEach((row, idx) => {
       let dateDisplay = row.date || "-";
       if (String(dateDisplay).includes("T")) {
         const d = new Date(dateDisplay);
@@ -3343,12 +3345,31 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       }
 
+      const repUrl = String(row.reportPhotoUrl || "").trim();
+      const hazUrl = String(row.hazardPhotoUrl || "").trim();
+      const btns = [];
+
+      if (repUrl) {
+        btns.push(`<button type="button" onclick="window.openChecklistPhotosModal([window._lastMonHazData[${idx}].reportPhotoUrl], 'صورة التقرير: ' + window._lastMonHazData[${idx}].id)"
+             style="display:inline-flex; align-items:center; gap:4px; background:#2c2a29 !important; color:#fff !important; border:none !important; border-radius:6px !important; padding:4px 9px !important; font-size:0.78rem !important; font-weight:700; cursor:pointer; width:auto !important; height:auto !important; margin:2px;">
+             <i class="fas fa-file-image"></i> التقرير
+           </button>`);
+      }
+      if (hazUrl) {
+        btns.push(`<button type="button" onclick="window.openChecklistPhotosModal([window._lastMonHazData[${idx}].hazardPhotoUrl], 'صورة الخطر: ' + window._lastMonHazData[${idx}].id)"
+             style="display:inline-flex; align-items:center; gap:4px; background:#0056b3 !important; color:#fff !important; border:none !important; border-radius:6px !important; padding:4px 9px !important; font-size:0.78rem !important; font-weight:700; cursor:pointer; width:auto !important; height:auto !important; margin:2px;">
+             <i class="fas fa-camera"></i> الخطر
+           </button>`);
+      }
+      const photosCell = btns.length ? btns.join(" ") : `<span style="color:#999;">-</span>`;
+
       html += `<tr>
               <td style="white-space:nowrap;"><strong>${row.id}</strong></td>
               <td style="white-space:nowrap;">${dateDisplay}</td>
               <td style="color:#0056b3; font-weight:500;">${row.issuer || "-"}</td>
               <td>${row.project}</td>
               <td class="desc-cell">${row.desc}</td>
+              <td style="text-align:center; white-space:nowrap;">${photosCell}</td>
               <td><span class="badge ${row.status === "Open" ? "bg-danger" : "bg-success"}">${row.status}</span></td>
           </tr>`;
     });
@@ -3356,6 +3377,7 @@ document.addEventListener("DOMContentLoaded", function () {
     html += `</tbody></table>`;
     container.innerHTML = html;
   }
+
   // =================================================================
   // --- (جديد) وحدة متابعة وإغلاق الملاحظات ---
   // =================================================================
@@ -3718,6 +3740,11 @@ document.addEventListener("DOMContentLoaded", function () {
     hazForm.addEventListener("submit", async (e) => {
       e.preventDefault();
 
+      if (!window._hazReportPhotoBase64 || !window._hazHazardPhotoBase64) {
+        alert("يرجى إرفاق صورة التقرير وصورة الخطر قبل الحفظ.");
+        return;
+      }
+
       const data = {
         project: hazProject.value,
         description: document.getElementById("haz-desc").value,
@@ -3730,14 +3757,10 @@ document.addEventListener("DOMContentLoaded", function () {
         const empId = document.getElementById("haz-emp-id-hidden").value;
         const empName = document.getElementById("haz-emp-name-display").value;
 
-        // اrتحقق من أن المستخدم اختار موظفاً بالفعل من البوب أب
         if (!empId || !empName) {
           alert("الرجاء الضغط على خانة الاسم واختيار الموظف من القائمة");
           return;
         }
-
-        // استخدام window.ppeEmployees لضمان الوصول للبيانات
-        const emp = window.ppeEmployees.find((x) => x.id == empId);
 
         data.reporter.id = empId;
         data.reporter.name = empName;
@@ -3758,18 +3781,42 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       hazSaveBtn.disabled = true;
-      hazSaveBtn.textContent = "جاري الحفظ...";
       try {
+        // 1. رفع صورة التقرير
+        hazSaveBtn.textContent = "جاري رفع صورة التقرير...";
+        window.showLoader("جاري رفع صورة التقرير...");
+        const repUrl = await window.uploadHazPhotoToDrive(
+          window._hazReportPhotoBase64,
+          `HAZ_REP_${Date.now()}`
+        );
+        if (!repUrl) throw new Error("فشل رفع صورة التقرير، حاول مرة أخرى.");
+        data.reportPhotoUrl = repUrl;
+
+        // 2. رفع صورة الخطر
+        hazSaveBtn.textContent = "جاري رفع صورة الخطر...";
+        window.showLoader("جاري رفع صورة الخطر...");
+        const hazUrl = await window.uploadHazPhotoToDrive(
+          window._hazHazardPhotoBase64,
+          `HAZ_PIC_${Date.now()}`
+        );
+        if (!hazUrl) throw new Error("فشل رفع صورة الخطر، حاول مرة أخرى.");
+        data.hazardPhotoUrl = hazUrl;
+
+        // 3. حفظ التقرير في الشيت
+        hazSaveBtn.textContent = "جاري الحفظ...";
+        window.showLoader("جاري حفظ تقرير الخطر...");
         const r = await callApi("saveHazardFull", {
           hazData: data,
           userInfo: currentUser,
         });
         showMessage(hazSaveMsg, r.message, true);
+        if (typeof window.clearHazPhotos === "function") window.clearHazPhotos();
         hazForm.reset();
         initHazardPage();
       } catch (err) {
         alert(err.message);
       } finally {
+        window.hideLoader();
         hazSaveBtn.disabled = false;
         hazSaveBtn.textContent = "حفظ التقرير";
       }
@@ -3792,10 +3839,21 @@ document.addEventListener("DOMContentLoaded", function () {
     myHazList.innerHTML = "جاري التحميل...";
     try {
       const r = await callApi("getUserOpenHazards", { userInfo: currentUser });
-      let h = `<table class="results-table"><thead><tr><th>ID</th><th>Project</th><th>Desc</th><th>Action</th></tr></thead><tbody>`;
+      window._lastMyHazData = r.hazards || [];
+      let h = `<table class="results-table"><thead><tr><th>ID</th><th>المشروع</th><th>الوصف</th><th>الصور</th><th>إجراء</th></tr></thead><tbody>`;
       if (r.hazards && r.hazards.length > 0) {
-        r.hazards.forEach((hz) => {
-          h += `<tr><td>${hz.id}</td><td>${hz.project}</td><td title="${hz.desc}">${hz.desc.substring(0, 30)}...</td>
+        r.hazards.forEach((hz, idx) => {
+          const btns = [];
+          if (hz.reportPhotoUrl) {
+            btns.push(`<button type="button" onclick="window.openChecklistPhotosModal([window._lastMyHazData[${idx}].reportPhotoUrl], 'صورة التقرير: ' + window._lastMyHazData[${idx}].id)" style="background:#2c2a29 !important; color:#fff !important; border:none !important; border-radius:6px !important; padding:4px 8px !important; font-size:0.78rem !important; cursor:pointer; margin:2px;"><i class="fas fa-file-image"></i> التقرير</button>`);
+          }
+          if (hz.hazardPhotoUrl) {
+            btns.push(`<button type="button" onclick="window.openChecklistPhotosModal([window._lastMyHazData[${idx}].hazardPhotoUrl], 'صورة الخطر: ' + window._lastMyHazData[${idx}].id)" style="background:#0056b3 !important; color:#fff !important; border:none !important; border-radius:6px !important; padding:4px 8px !important; font-size:0.78rem !important; cursor:pointer; margin:2px;"><i class="fas fa-camera"></i> الخطر</button>`);
+          }
+          const photosHtml = btns.length ? btns.join(" ") : '<span style="color:#999;">-</span>';
+
+          h += `<tr><td>${hz.id}</td><td>${hz.project}</td><td title="${hz.desc}">${hz.desc.substring(0, 35)}...</td>
+                  <td style="white-space:nowrap;">${photosHtml}</td>
                   <td><button class="btn-small btn-danger" onclick="handleCloseHaz('${hz.id}')">إغلاق</button></td></tr>`;
         });
         h += "</tbody></table>";
@@ -3807,6 +3865,7 @@ document.addEventListener("DOMContentLoaded", function () {
       myHazList.innerHTML = e.message;
     }
   }
+
 
   window.handleCloseHaz = async function (id) {
     const note = prompt("ملاحظات الإغلاق:");
@@ -18826,5 +18885,97 @@ document.addEventListener("click", function (e) {
     } catch (err) {
       alert("❌ " + err.message);
     }
+  };
+})();
+// =================================================================
+// --- محرك ضغط ومعاينة ورفع صور تقارير الخطر (صورة التقرير + صورة الخطر) ---
+// =================================================================
+(function () {
+  window._hazReportPhotoBase64 = "";
+  window._hazHazardPhotoBase64 = "";
+
+  function compressHazImage(file, maxDim = 1200, quality = 0.65) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const base64 = canvas.toDataURL("image/jpeg", quality);
+          const compKB = Math.round((base64.length * 3) / 4 / 1024);
+          resolve({ base64, compKB });
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  window.handleHazPhotoSelect = async function (slot, inputEl) {
+    const file = inputEl.files && inputEl.files[0];
+    const isReport = slot === "report";
+    const prev = document.getElementById(
+      isReport ? "haz-report-photo-preview" : "haz-hazard-photo-preview"
+    );
+    if (!file || !prev) return;
+
+    prev.innerHTML = '<small style="color:#0056b3;"><i class="fas fa-spinner fa-spin"></i> جاري ضغط الصورة...</small>';
+    try {
+      const { base64, compKB } = await compressHazImage(file, 1200, 0.65);
+      if (isReport) window._hazReportPhotoBase64 = base64;
+      else window._hazHazardPhotoBase64 = base64;
+
+      prev.innerHTML = `
+        <div style="display:inline-flex; flex-direction:column; align-items:center; gap:5px; background:#fff; padding:6px; border:1px solid #ddd; border-radius:8px;">
+          <img src="${base64}" style="max-width:140px; max-height:110px; object-fit:cover; border-radius:6px;" />
+          <small style="color:#166534; font-weight:bold;">جاهزة (${compKB} KB)</small>
+          <button type="button" onclick="window.clearHazPhoto('${slot}')"
+                  style="background:#dc3545; color:#fff; border:none; padding:2px 9px; border-radius:5px; font-size:0.75rem; cursor:pointer;">
+            <i class="fas fa-trash"></i> إزالة
+          </button>
+        </div>`;
+    } catch (e) {
+      if (isReport) window._hazReportPhotoBase64 = "";
+      else window._hazHazardPhotoBase64 = "";
+      prev.innerHTML = '<small style="color:red;">فشل قراءة الصورة.</small>';
+    }
+  };
+
+  window.clearHazPhoto = function (slot) {
+    const isReport = slot === "report";
+    if (isReport) window._hazReportPhotoBase64 = "";
+    else window._hazHazardPhotoBase64 = "";
+    const inp = document.getElementById(
+      isReport ? "haz-report-photo-input" : "haz-hazard-photo-input"
+    );
+    const prev = document.getElementById(
+      isReport ? "haz-report-photo-preview" : "haz-hazard-photo-preview"
+    );
+    if (inp) inp.value = "";
+    if (prev) prev.innerHTML = "";
+  };
+
+  window.clearHazPhotos = function () {
+    window.clearHazPhoto("report");
+    window.clearHazPhoto("hazard");
+  };
+
+  window.uploadHazPhotoToDrive = async function (base64, prefix) {
+    if (!base64) return "";
+    const res = await window.callApi("uploadObservationPhoto", { base64, prefix }, true);
+    return res && res.status === "success" ? res.url : "";
   };
 })();

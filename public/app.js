@@ -11,12 +11,12 @@ const API_URL = "/api";
 const STORE_COMMITTEE = ["ahmed.attia", "mostafa.khaled"];
 const CENTRAL_STORE_NAME = "مخزن الهندسية";
 
-// 1. جعل دوال اللودر عالمية ومستقلة (عشان متعملش إيرور قبل التحميل)
 window.showLoader = function (message = "جاري التحميل...") {
   const loaderEl = document.getElementById("loader-overlay");
   if (loaderEl) {
     const loaderText = loaderEl.querySelector("p");
     if (loaderText) loaderText.textContent = message;
+    loaderEl.style.zIndex = "999999"; // لضمان ظهوره فوق أي نافذة منبثقة (Modal)
     loaderEl.style.display = "flex";
   }
 };
@@ -337,6 +337,13 @@ document.addEventListener("DOMContentLoaded", function () {
     OpenFieldChecklists: "fas fa-tasks",
     FieldChecklistsLog: "fas fa-folder-open",
     KpiEngineAdmin: "fas fa-sliders-h",
+    PtwAuthApplicants: "fas fa-user-check",
+    PtwIssuePermit: "fas fa-file-signature",
+    PtwClosePermit: "fas fa-lock",
+    StarrtNewCard: "fas fa-clipboard-check",
+    StarrtCloseCard: "fas fa-clock",
+    PtwStarrtRegister: "fas fa-folder-open",
+
   };
   const sectionNames = {
     Dashboard: "لوحة التحكم",
@@ -391,12 +398,32 @@ document.addEventListener("DOMContentLoaded", function () {
     OpenFieldChecklists: "متابعة ملاحظات الفحوصات",
     FieldChecklistsLog: "سجل الفحوصات الميدانية",
     KpiEngineAdmin: "إدارة محرك الـ KPI",
+    PtwAuthApplicants: "سجل المعتمدين (AA)",
+    PtwIssuePermit: "تسجيل تصريح عمل",
+    PtwClosePermit: "إغلاق التصاريح المفتوحة",
+    StarrtNewCard: "تسجيل كارت STARRT",
+    StarrtCloseCard: "متابعة وإغلاق STARRT",
+    PtwStarrtRegister: "سجل التصاريح والـ STARRT",
+
   };
 
   // (معدل) هيكل القائمة الجانبية (روابط مباشرة للفردي، وقوائم للمجموعات)
   const sidebarStructure = [
     // 1. الرئيسية (رابط مباشر)
     { type: "link", id: "Dashboard" },
+        {
+      type: "group",
+      title: "تصاريح العمل (PTW)",
+      icon: "fas fa-shield-alt",
+      children: [
+        "PtwAuthApplicants",
+        "PtwIssuePermit",
+        "PtwClosePermit",
+        "StarrtNewCard",
+        "StarrtCloseCard",
+        "PtwStarrtRegister",
+      ],
+    },
 
     // 2. مجموعة التصاريح (قائمة منسدلة - لأن تحتها 3 حاجات)
     {
@@ -896,6 +923,13 @@ document.addEventListener("DOMContentLoaded", function () {
       if (sectionId === "StoreApprovals") window.loadStoreRequests();
       if (sectionId === "MyObservations") loadMyOpenObservations();
       if (sectionId === "ClosePermit") loadOpenPermits();
+      if (sectionId === "PtwAuthApplicants") window.initPtwAaV2Page();
+      if (sectionId === "PtwIssuePermit") window.initPtwIssueV2Page();
+      if (sectionId === "PtwClosePermit") window.initPtwCloseV2Page();
+      if (sectionId === "StarrtNewCard") window.initStarrtNewCardPage();
+      if (sectionId === "StarrtCloseCard") window.initStarrtCloseV2Page();
+      if (sectionId === "PtwStarrtRegister") window.initPtwRegisterV2Page();
+
       if (sectionId === "MonitorPermits") {
         populateMonitorProjects();
         if (monitorResultsTable)
@@ -7883,6 +7917,7 @@ document.getElementById("daily-report-form").onsubmit = async function (e) {
       document.getElementById("dr-total-contractors").value || 0,
     securityTotalCount: document.getElementById("dr-total-security").value || 0,
     ptwCount: document.getElementById("dr-ptw").value || 0,
+    starrtCount: document.getElementById("dr-starrt") ? document.getElementById("dr-starrt").value || 0 : 0,
     hazardReports: document.getElementById("dr-hazards").value || 0,
     totalObs: document.getElementById("dr-total-obs").value || 0,
     equipInspectionInt: document.getElementById("dr-equip-int").value || 0, // داخلي
@@ -8192,6 +8227,7 @@ window.viewDailyReportDetails = function (logId) {
     drill: firstEntity[36] || 0, // رجع مكانه
     campaigns: firstEntity[37] || 0, // رجع مكانه
     equipExt: firstEntity[38] || 0, // الخارجي (العمود الجديد في الآخر خالص)
+    starrt: firstEntity[39] || 0,
   };
 
   const modalContent = document.querySelector(
@@ -8228,6 +8264,10 @@ window.viewDailyReportDetails = function (logId) {
         <div style="background:white; border:1px solid #ddd; border-radius:6px; padding:5px; text-align:center;">
             <div style="font-size:0.7rem; color:#666;">PTW</div><div style="font-size:1.1rem; font-weight:bold; color:#1976d2;">${stats.ptw}</div>
         </div>
+            <div style="background:white; border:1px solid #ddd; border-radius:6px; padding:5px; text-align:center;">
+        <div style="font-size:0.7rem; color:#666;">STARRT</div><div style="font-size:1.1rem; font-weight:bold; color:#1d6f42;">${stats.starrt}</div>
+    </div>
+
         <div style="background:white; border:1px solid #ddd; border-radius:6px; padding:5px; text-align:center;">
             <div style="font-size:0.6rem; color:#666;">Eqp Insp(Int)</div><div style="font-size:1.1rem; font-weight:bold; color:#388e3c;">${stats.equipInt}</div>
         </div>
@@ -8986,7 +9026,7 @@ window.printDailyReportPDF = function (logId) {
 
             .section-title { background: #333; color: #fff; padding: 5px 10px; font-size: 14px; border-radius: 4px; margin: 15px 0 10px 0; -webkit-print-color-adjust: exact; display:inline-block; }
 
-            .stats-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; margin-bottom: 20px; }
+            .stats-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 20px; }
             .stat-box { border: 1px solid #ddd; padding: 8px 5px; text-align: center; border-radius: 4px; background: #fff; }
             .stat-box .title { font-size: 10px; color: #666; font-weight: bold; margin-bottom: 5px; }
             .stat-box .val { font-size: 18px; font-weight: 800; color: #C8102E; }
@@ -9019,6 +9059,7 @@ window.printDailyReportPDF = function (logId) {
         <div class="section-title">المؤشرات الاستباقية (Proactive Indicators)</div>
         <div class="stats-grid">
             <div class="stat-box"><div class="title">PTW</div><div class="val" style="color:#1976d2">${g.ptw}</div></div>
+            <div class="stat-box"><div class="title">STARRT Cards</div><div class="val" style="color:#1d6f42">${g.starrt || 0}</div></div>
             <div class="stat-box"><div class="title">Hazards</div><div class="val">${g.hazards}</div></div>
             <div class="stat-box"><div class="title">Observations</div><div class="val" style="color:#f57c00">${g.obs}</div></div>
             <div class="stat-box"><div class="title">Equip. (Int)</div><div class="val" style="color:#388e3c">${g.equipInspectionInt || g.equipInt || 0}</div></div>
@@ -9138,10 +9179,6 @@ window.printDailyReportPDF = function (logId) {
   doc.write(htmlTemplate);
   doc.close();
 };
-// =================================================================
-// دالة إنشاء التقرير اليومي المُجمّع لكل المشاريع (Consolidated Report)
-// (تم تعديل حساب العمالة: حساب Max/Avg لكل مشروع على حدة ثم   النواتج)
-// =================================================================
 window.generateConsolidatedDailyReport = function () {
   const reports = window.loadedFinalReports;
 
@@ -9152,14 +9189,15 @@ window.generateConsolidatedDailyReport = function () {
     return;
   }
 
-  // 1. كائنات لتجميع البيانات
+  // 1. كائنات لتجميع البيانات (تمت إضافة starrt)
   let aggGlobal = {
     security: 0,
     ptw: 0,
+    starrt: 0,
     hazards: 0,
     obs: 0,
     equipInt: 0,
-    equipExt: 0, // تم التعديل هنا
+    equipExt: 0,
     intAudit: 0,
     extAudit: 0,
     accInsp: 0,
@@ -9230,18 +9268,15 @@ window.generateConsolidatedDailyReport = function () {
   };
 
   let totalProjectsSet = new Set();
-
-  // (*** الجديد ***): كائن لتخزيصائيات العمالة لكل مشروع بشكل منفصل
   let projectManpowerStats = {};
 
   // 2. عملية التجميع الدقيقة
   reports.forEach((r) => {
-    if (r.isHoliday) return; // تخطي أيام الإجازات من الحسابات
+    if (r.isHoliday) return;
 
     const proj = r.projectName;
     totalProjectsSet.add(proj);
 
-    // تجهيز ذاكرة المشروع لو مش موجودة
     if (!projectManpowerStats[proj]) {
       projectManpowerStats[proj] = {
         daysCount: 0,
@@ -9255,14 +9290,15 @@ window.generateConsolidatedDailyReport = function () {
 
     // تجميع المؤشرات (تراكمي عادي)
     aggGlobal.ptw += parseFloat(r.globalStats.ptw || 0);
+    aggGlobal.starrt += parseFloat(r.globalStats.starrt || 0);
     aggGlobal.hazards += parseFloat(r.globalStats.hazards || 0);
     aggGlobal.obs += parseFloat(r.globalStats.obs || 0);
     aggGlobal.equipInt += parseFloat(
       r.globalStats.equipInspectionInt || r.globalStats.equipInt || 0,
-    ); // تعديل
+    );
     aggGlobal.equipExt += parseFloat(
       r.globalStats.equipInspectionExt || r.globalStats.equipExt || 0,
-    ); // تعديل
+    );
     aggGlobal.intAudit += parseFloat(r.globalStats.intAudit || 0);
     aggGlobal.extAudit += parseFloat(r.globalStats.extAudit || 0);
     aggGlobal.accInsp += parseFloat(r.globalStats.accInsp || 0);
@@ -9276,7 +9312,6 @@ window.generateConsolidatedDailyReport = function () {
     let dailyContractors = 0;
     let dailySecurity = 0;
 
-    // تجميع الساعات والحوادث (تراكمي عادي) وحساب عمالة اليوم
     r.entities.forEach((ent) => {
       let target = aggEntities.Contractors;
       let val = parseFloat(ent.manpower || 0);
@@ -9291,7 +9326,6 @@ window.generateConsolidatedDailyReport = function () {
         dailyContractors += val;
       }
 
-      // تجميع الساعات وباقي الأرقام كمجموع تراكم
       target.hours += parseFloat(ent.hours || 0);
       target.train += parseFloat(ent.train || 0);
       target.induct += parseFloat(ent.induct || 0);
@@ -9308,7 +9342,6 @@ window.generateConsolidatedDailyReport = function () {
       target.envInc += parseFloat(ent.envInc || 0);
     });
 
-    // (*** الجديد ***): تحديث أرقم المشروع الواحد
     if (dailySewedy > projectManpowerStats[proj].maxSewedy) {
       projectManpowerStats[proj].maxSewedy = dailySewedy;
     }
@@ -9316,16 +9349,13 @@ window.generateConsolidatedDailyReport = function () {
     projectManpowerStats[proj].sumSecurity += dailySecurity;
   });
 
-  // 3. (*** الجديد ***): حساب العمالة النهائية بتجميع نتائج المشاريع
+  // 3. حساب العمالة النهائية بتجميع نتائج المشاريع
   let finalSewedyManpower = 0;
   let finalContractorsManpower = 0;
   let finalSecurityManpower = 0;
 
   Object.values(projectManpowerStats).forEach((pStats) => {
-    // جمع (Max) السويدي لكل المشاريع
     finalSewedyManpower += pStats.maxSewedy;
-
-    // جمع (Average) المقاولين والأمن لكل المشاريع
     if (pStats.daysCount > 0) {
       finalContractorsManpower += Math.round(
         pStats.sumContractors / pStats.daysCount,
@@ -9365,7 +9395,6 @@ window.generateConsolidatedDailyReport = function () {
 
     Object.keys(grandTotals).forEach((key) => (grandTotals[key] += ent[key]));
 
-    // توضيح طريقة  لحساب جنب الرقم
     let calcNote = ent.name.includes("السويدي")
       ? '<span style="font-size:8px; color:#888;">(مجموع Max)</span>'
       : '<span style="font-size:8px; color:#888;">(مجموع Avg)</span>';
@@ -9395,8 +9424,7 @@ window.generateConsolidatedDailyReport = function () {
   const projSelect = document.getElementById("mon-dr-project");
   const titleProject =
     projSelect.value === "ALL_ACCESSIBLE"
-      ? `مُجمّع لـ (${totalProjectsSet.size}) مشار
-يع`
+      ? `مُجمّع لـ (${totalProjectsSet.size}) مشاريع`
       : projSelect.value;
 
   let dateRange = "الفترة المحددة";
@@ -9429,7 +9457,7 @@ window.generateConsolidatedDailyReport = function () {
             .info-bar span { color: #666; font-size: 11px; }
             .info-bar strong { font-size: 14px; color: #333; }
             .section-title { background: #333; color: #fff; padding: 5px 10px; font-size: 14px; border-radius: 4px; margin: 15px 0 10px 0; -webkit-print-color-adjust: exact; display:inline-block; }
-            .stats-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; margin-bottom: 20px; }
+            .stats-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 20px; }
             .stat-box { border: 1px solid #ddd; padding: 8px 5px; text-align: center; border-radius: 4px; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.02);}
             .stat-box .title { font-size: 10px; color: #666; font-weight: bold; margin-bottom: 5px; }
             .stat-box .val { font-size: 18px; font-weight: 800; color: #ff9800; }
@@ -9459,6 +9487,7 @@ window.generateConsolidatedDailyReport = function () {
         <div class="section-title">إجمالي المؤشرات الاستباقية خلال الفترة (Proactive Indicators)</div>
         <div class="stats-grid">
             <div class="stat-box"><div class="title">PTW</div><div class="val" style="color:#1976d2">${aggGlobal.ptw}</div></div>
+            <div class="stat-box"><div class="title">STARRT Cards</div><div class="val" style="color:#1d6f42">${aggGlobal.starrt}</div></div>
             <div class="stat-box"><div class="title">Hazards</div><div class="val">${aggGlobal.hazards}</div></div>
             <div class="stat-box"><div class="title">Observations</div><div class="val" style="color:#f57c00">${aggGlobal.obs}</div></div>
             <div class="stat-box"><div class="title">Equip. (Int)</div><div class="val" style="color:#388e3c">${aggGlobal.equipInt}</div></div>
@@ -9568,6 +9597,7 @@ window.generateConsolidatedDailyReport = function () {
   doc.write(htmlTemplate);
   doc.close();
 };
+
 
 // =================================================================
 // دالة طباعة تقرير المخالفات (HSE Violation Report - Formal PDF)
@@ -13395,8 +13425,23 @@ window.fetchDailyLiveStats = async function () {
       const sw = res.data.sewedy;
 
       // تعبئة البيانات في الخانات المغلقة
-      if (document.getElementById("dr-ptw"))
-        document.getElementById("dr-ptw").value = g.ptw;
+            const ptwEl = document.getElementById("dr-ptw");
+      if (ptwEl) {
+        ptwEl.value = g.ptw || 0;
+        let starrtEl = document.getElementById("dr-starrt");
+        if (!starrtEl && ptwEl.parentElement && ptwEl.parentElement.parentElement) {
+          const wrap = document.createElement("div");
+          wrap.className = "form-group";
+          wrap.innerHTML = `
+            <label for="dr-starrt">كروت STARRT اليومية:</label>
+            <input type="number" id="dr-starrt" value="0" readonly
+                   style="background-color:#e9ecef; color:#1d6f42; font-weight:bold; cursor:not-allowed;" />`;
+          ptwEl.parentElement.insertAdjacentElement("afterend", wrap);
+          starrtEl = document.getElementById("dr-starrt");
+        }
+        if (starrtEl) starrtEl.value = g.starrt || 0;
+      }
+
       if (document.getElementById("dr-hazards"))
         document.getElementById("dr-hazards").value = g.hazards;
       if (document.getElementById("dr-total-obs"))
@@ -18977,5 +19022,1654 @@ document.addEventListener("click", function (e) {
     if (!base64) return "";
     const res = await window.callApi("uploadObservationPhoto", { base64, prefix }, true);
     return res && res.status === "success" ? res.url : "";
+  };
+})();
+// =================================================================
+// --- منظومة تصاريح العمل (PTW) وكروت (STARRT) + تقييم المخاطر (RA) ---
+// =================================================================
+(function () {
+  window._ptwV2Photos = {};
+  window._ptwV2EmpPickerMode = "";
+  window._ptwV2EmpCache = [];
+  window._raMasterCache = null;
+
+  // بيانات الشاشات المؤقتة
+  window._aaV2List = [];
+  window._aaV2IndResults = [];
+  window._ptw2ActiveAaList = [];
+  window._ptw2SelectedRaCodes = [];
+  window._ptw2ScopeItems = [];
+  window._ptw2Supervisors = [];
+  window._ptw2OpenPermits = [];
+  window._ptw2CloseSpotChecks = [];
+  window._st2AvailablePermits = [];
+  window._st2OpenCards = [];
+  window._reg2Permits = [];
+  window._reg2Starrts = [];
+
+  // ----------------- أدوات مساعدة عامة -----------------
+  function getTodayYmd() {
+    return new Date().toLocaleDateString("en-CA");
+  }
+
+  function getNowTime24() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+
+  function formatTime24To12(t24) {
+    if (!t24) return "";
+    const parts = String(t24).split(":");
+    if (parts.length < 2) return t24;
+    let h = parseInt(parts[0], 10);
+    const m = parts[1].substring(0, 2);
+    if (isNaN(h)) return t24;
+    const ampm = h >= 12 ? "PM" : "AM";
+    h = h % 12;
+    if (h === 0) h = 12;
+    return `${String(h).padStart(2, "0")}:${m} ${ampm}`;
+  }
+
+  function getUserProjectsArr() {
+    return (typeof initialData !== "undefined" && initialData && Array.isArray(initialData.projects))
+      ? initialData.projects
+      : [];
+  }
+
+  function populateProjectSelect(selId, includeAll) {
+    const sel = document.getElementById(selId);
+    if (!sel) return;
+    const projects = getUserProjectsArr();
+    const prevVal = sel.value;
+    sel.innerHTML = includeAll
+      ? '<option value="ALL">كل المشاريع</option>'
+      : '<option value="">-- اختر المشروع --</option>';
+    projects.forEach((p) => sel.add(new Option(p, p)));
+    if (prevVal && [...sel.options].some((o) => o.value === prevVal)) sel.value = prevVal;
+  }
+
+  function compressImageV2(file, maxDim = 1350, quality = 0.68) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const base64 = canvas.toDataURL("image/jpeg", quality);
+          const compKB = Math.round((base64.length * 3) / 4 / 1024);
+          resolve({ base64, compKB });
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  window.handlePtwV2PhotoInput = async function (slot, inputEl, previewId) {
+    const file = inputEl.files && inputEl.files[0];
+    const prev = document.getElementById(previewId);
+    if (!file || !prev) return;
+    prev.innerHTML = '<small style="color:#0056b3;"><i class="fas fa-spinner fa-spin"></i> جاري الضغط...</small>';
+    try {
+      const { base64, compKB } = await compressImageV2(file);
+      window._ptwV2Photos[slot] = base64;
+      prev.innerHTML = `
+        <div style="display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
+          <img src="${base64}" style="max-width:130px; max-height:95px; object-fit:cover; border-radius:6px; border:1px solid #ddd;" />
+          <small style="color:#166534; font-weight:bold;">جاهزة (${compKB} KB)</small>
+          <button type="button" onclick="window.clearPtwV2Photo('${slot}','${inputEl.id}','${previewId}')"
+                  style="background:#dc3545; color:#fff; border:none; padding:2px 8px; border-radius:4px; font-size:0.74rem; cursor:pointer;">إزالة</button>
+        </div>`;
+    } catch (e) {
+      window._ptwV2Photos[slot] = "";
+      prev.innerHTML = '<small style="color:red;">فشل قراءة الصورة.</small>';
+    }
+  };
+
+  window.clearPtwV2Photo = function (slot, inputId, previewId) {
+    window._ptwV2Photos[slot] = "";
+    const inp = document.getElementById(inputId);
+    const prev = document.getElementById(previewId);
+    if (inp) inp.value = "";
+    if (prev) prev.innerHTML = "";
+  };
+
+  async function uploadPhotoToDriveV2(base64, prefix) {
+    if (!base64) return "";
+    const res = await window.callApi("uploadObservationPhoto", { base64, prefix }, true);
+    if (!res || res.status !== "success" || !res.url) {
+      throw new Error("فشل رفع الصورة على درايف (" + prefix + ")");
+    }
+    return res.url;
+  }
+
+  function viewPhotosSafe(urls, title) {
+    const clean = (urls || []).filter(Boolean);
+    if (!clean.length) { alert("لا توجد صور مرفقة."); return; }
+    if (typeof window.openChecklistPhotosModal === "function") {
+      window.openChecklistPhotosModal(clean, title || "عرض الصور");
+    } else {
+      window.open(clean[0], "_blank");
+    }
+  }
+  window._viewPtwV2Photos = viewPhotosSafe;
+
+  async function ensureEmployeesLoadedV2() {
+    if (window._ptwV2EmpCache.length > 0) return window._ptwV2EmpCache;
+    if (Array.isArray(window.ppeEmployees) && window.ppeEmployees.length > 0) {
+      window._ptwV2EmpCache = window.ppeEmployees;
+      return window._ptwV2EmpCache;
+    }
+    try {
+      const r = await window.callApi("getInventoryInitData", {}, true);
+      window._ptwV2EmpCache = (r && r.employees) ? r.employees : [];
+      if (window._ptwV2EmpCache.length > 0) window.ppeEmployees = window._ptwV2EmpCache;
+    } catch (e) {
+      window._ptwV2EmpCache = [];
+    }
+    return window._ptwV2EmpCache;
+  }
+
+
+  window.openPtwEmpPicker = async function (mode) {
+    window._ptwV2EmpPickerMode = mode;
+    const modal = document.getElementById("ptw2-emp-modal");
+    const inp = document.getElementById("ptw2-emp-search-input");
+    const listDiv = document.getElementById("ptw2-emp-picker-list");
+    if (!modal || !listDiv) return;
+    modal.style.display = "block";
+    if (inp) { inp.value = ""; setTimeout(() => inp.focus(), 80); }
+    listDiv.innerHTML = '<p style="text-align:center; padding:15px;"><i class="fas fa-spinner fa-spin"></i> جاري تحميل الموظفين...</p>';
+    await ensureEmployeesLoadedV2();
+    window.filterPtwEmpPicker();
+  };
+
+  window.filterPtwEmpPicker = function () {
+    const q = (document.getElementById("ptw2-emp-search-input")?.value || "").toLowerCase().trim();
+    const listDiv = document.getElementById("ptw2-emp-picker-list");
+    if (!listDiv) return;
+
+    const all = window._ptwV2EmpCache || [];
+    const matched = all.filter((e) => {
+      const id = String(e.id || e.empId || e.Employee_ID || "").toLowerCase();
+      const name = String(e.name || e.Employee_Name || "").toLowerCase();
+      const job = String(e.job || e.jobTitle || e.JobTitle || "").toLowerCase();
+      const proj = String(e.project || e.Current_Project || "").toLowerCase();
+      if (!q) return true;
+      return name.includes(q) || id.includes(q) || job.includes(q) || proj.includes(q);
+    }).slice(0, 60);
+
+    if (matched.length === 0) {
+      listDiv.innerHTML = '<p style="text-align:center; padding:15px; color:#666;">لا توجد نتائج مطابقة.</p>';
+      return;
+    }
+
+    listDiv.innerHTML = matched.map((e) => {
+      const id = String(e.id || e.empId || e.Employee_ID || "").replace(/'/g, "");
+      const name = String(e.name || e.Employee_Name || "").replace(/'/g, "");
+      const job = String(e.job || e.jobTitle || e.JobTitle || "").replace(/'/g, "");
+      const proj = String(e.project || e.Current_Project || "");
+      return `
+        <div onclick="window.selectPtwEmpPickerItem('${id}','${name}','${job}')"
+             style="padding:10px 12px; border-bottom:1px solid #f1f5f9; cursor:pointer; display:flex; justify-content:space-between; align-items:center;"
+             onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#fff'">
+          <div>
+            <strong style="color:#1e293b;">${name}</strong>
+            <span style="color:#c8102e; font-weight:700; margin-right:6px;">(${id})</span>
+            <div style="font-size:0.8rem; color:#64748b;">${job || "-"}${proj ? " — " + proj : ""}</div>
+          </div>
+          <span class="badge" style="background:#e2e8f0; color:#1e293b;">اختيار</span>
+        </div>`;
+    }).join("");
+  };
+
+  window.selectPtwEmpPickerItem = function (id, name, job) {
+    const mode = window._ptwV2EmpPickerMode;
+    document.getElementById("ptw2-emp-modal").style.display = "none";
+
+    if (mode === "aa_sewedy") {
+      document.getElementById("aa2-sewedy-display").value = `${name} (${id})`;
+      document.getElementById("aa2-name").value = name;
+      document.getElementById("aa2-nid").value = id;
+      document.getElementById("aa2-job").value = job || "";
+      document.getElementById("aa2-induction-info").value = "موظف السويدي";
+      const isEng = /engineer|مهندس|مدير/i.test(job || "");
+      const engSel = document.getElementById("aa2-is-engineer");
+      if (engSel) { engSel.value = isEng ? "TRUE" : "FALSE"; window.toggleAaV2EngineerRule(); }
+    } else if (mode === "ptw_site_mgr") {
+      document.getElementById("ptw2-site-mgr-id").value = id;
+      document.getElementById("ptw2-site-mgr-name").value = `${name} (${id})`;
+    } else if (mode === "ptw_supervisor") {
+      if (!window._ptw2Supervisors.some((s) => s.id === id)) {
+        window._ptw2Supervisors.push({ id, name, job });
+        renderPtw2SupervisorsChips();
+      }
+    } else if (mode === "starrt_exec_sup") {
+      document.getElementById("st2-exec-sup-id").value = id;
+      document.getElementById("st2-exec-sup-name").value = `${name} (${id})`;
+    } else if (mode === "ptw_spotcheck_emp") {
+      document.getElementById("ptw2-sc-emp-id").value = id;
+      document.getElementById("ptw2-sc-emp-name").value = `${name} (${id})`;
+    }
+  };
+
+  // =================================================================
+  // 1. شاشة سجل المعتمدين (PtwAuthApplicants)
+  // =================================================================
+  window.initPtwAaV2Page = function () {
+    populateProjectSelect("aa2-project", false);
+    populateProjectSelect("aa2-filter-proj", true);
+
+    const today = getTodayYmd();
+    const d = new Date();
+    const nextYr = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate()).toLocaleDateString("en-CA");
+    if (!document.getElementById("aa2-trn-date").value) document.getElementById("aa2-trn-date").value = today;
+    if (!document.getElementById("aa2-val-from").value) document.getElementById("aa2-val-from").value = today;
+    if (!document.getElementById("aa2-val-to").value) document.getElementById("aa2-val-to").value = nextYr;
+
+    window.toggleAaV2Affiliation();
+    window.toggleAaV2EngineerRule();
+    window.loadAaRegistryV2();
+  };
+
+  window.toggleAaV2Affiliation = function () {
+    const isCont = document.getElementById("aa2-affiliation")?.value === "مقاول";
+    document.getElementById("aa2-sewedy-picker-box").style.display = isCont ? "none" : "flex";
+    document.getElementById("aa2-contractor-picker-box").style.display = isCont ? "block" : "none";
+    const compSel = document.getElementById("aa2-company");
+    if (compSel) compSel.required = isCont;
+    if (isCont) window.handleAaV2ProjectChange();
+  };
+
+  window.toggleAaV2EngineerRule = function () {
+    const isEng = document.getElementById("aa2-is-engineer")?.value === "TRUE";
+    const authBox = document.getElementById("aa2-auth-form-box");
+    if (authBox) authBox.style.display = isEng ? "none" : "block";
+  };
+
+  window.handleAaV2ProjectChange = async function () {
+    const proj = document.getElementById("aa2-project")?.value;
+    const compSel = document.getElementById("aa2-company");
+    if (!compSel) return;
+    if (!proj) {
+      compSel.innerHTML = '<option value="">-- اختر المشروع أولاً --</option>';
+      return;
+    }
+    if (typeof initialData !== "undefined" && initialData && initialData.contractorsByProject && initialData.contractorsByProject[proj]) {
+      window.fillSelect(compSel, initialData.contractorsByProject[proj]);
+      return;
+    }
+    compSel.innerHTML = '<option value="">جاري التحميل...</option>';
+    try {
+      const r = await window.callApi("getContractorsForProject", { projectName: proj }, true);
+      window.fillSelect(compSel, r.contractors || []);
+    } catch (e) {
+      compSel.innerHTML = '<option value="">خطأ في التحميل</option>';
+    }
+  };
+
+  window.searchAaV2Induction = async function () {
+    const project = document.getElementById("aa2-project")?.value || "";
+    const company = document.getElementById("aa2-company")?.value || "";
+    const query = document.getElementById("aa2-ind-search")?.value.trim() || "";
+    const resDiv = document.getElementById("aa2-ind-results");
+    if (!resDiv) return;
+
+    resDiv.innerHTML = '<small style="color:#0056b3;"><i class="fas fa-spinner fa-spin"></i> جاري البحث في سجل التوعية (Induction)...</small>';
+    try {
+      const r = await window.callApi("searchInductedContractorsV2", { project, company, query }, true);
+      const list = r.list || [];
+      window._aaV2IndResults = list;
+      if (list.length === 0) {
+        resDiv.innerHTML = '<small style="color:#c8102e;">لم يتم العثور على اسم مطابق في سجل التدريب/التوعية لهذا المقاول. يمكنك إدخال البيانات يدوياً بعد التأكد من حصوله على Induction.</small>';
+        return;
+      }
+      resDiv.innerHTML = `
+        <div style="max-height:170px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:6px; background:#fff;">
+          ${list.map((x, idx) => `
+            <div onclick="window.pickAaV2Inducted(${idx})" style="padding:7px 10px; border-bottom:1px solid #f1f5f9; cursor:pointer; display:flex; justify-content:space-between; align-items:center;"
+                 onmouseover="this.style.background='#f0fdf4'" onmouseout="this.style.background='#fff'">
+              <div>
+                <strong>${x.name}</strong> <span style="color:#0056b3;">(${x.id || "-"})</span> — <small>${x.company}</small>
+                <div style="font-size:0.76rem; color:#475569;">${x.inductionTopic} (${x.inductionDate || "-"})</div>
+              </div>
+              <span class="badge ${x.hasInduction ? "bg-success" : "bg-warning"}">${x.hasInduction ? "Induction ✓" : "تدريب"}</span>
+            </div>
+          `).join("")}
+        </div>`;
+    } catch (e) {
+      resDiv.innerHTML = `<small style="color:red;">${e.message}</small>`;
+    }
+  };
+
+  window.pickAaV2Inducted = function (idx) {
+    const x = window._aaV2IndResults[idx];
+    if (!x) return;
+    document.getElementById("aa2-name").value = x.name || "";
+    document.getElementById("aa2-nid").value = x.id || "";
+    document.getElementById("aa2-induction-info").value = `${x.inductionTopic} (${x.inductionDate || ""})`;
+    if (x.company) {
+      const sel = document.getElementById("aa2-company");
+      if (sel && [...sel.options].some((o) => o.value === x.company)) sel.value = x.company;
+    }
+    document.getElementById("aa2-ind-results").innerHTML = `<small style="color:#166534; font-weight:bold;">✓ تم اختيار (${x.name}) من سجل التوعية.</small>`;
+  };
+
+  window.handleSaveAaV2 = async function (e) {
+    e.preventDefault();
+    const isEng = document.getElementById("aa2-is-engineer").value === "TRUE";
+    const aff = document.getElementById("aa2-affiliation").value;
+
+    if (!window._ptwV2Photos.aa_exam) {
+      alert("إلزامي: يرجى إرفاق صورة ورقة الامتحان.");
+      return;
+    }
+    if (!isEng && !window._ptwV2Photos.aa_auth) {
+      alert("إلزامي: لغير المهندسين يجب إرفاق صورة التفويض الكتابي (ECTSF.48).");
+      return;
+    }
+
+    const btn = document.getElementById("aa2-save-btn");
+    btn.disabled = true;
+    try {
+      window.showLoader("جاري رفع صورة الامتحان...");
+      const examPhotoUrl = await uploadPhotoToDriveV2(window._ptwV2Photos.aa_exam, `AA_EXAM_${Date.now()}`);
+
+      let authFormUrl = "";
+      if (!isEng && window._ptwV2Photos.aa_auth) {
+        window.showLoader("جاري رفع صورة التفويض الكتابي...");
+        authFormUrl = await uploadPhotoToDriveV2(window._ptwV2Photos.aa_auth, `AA_AUTH48_${Date.now()}`);
+      }
+
+      window.showLoader("جاري تسجيل المعتمد في القاعدة...");
+      const aaData = {
+        project: document.getElementById("aa2-project").value,
+        affiliation: aff,
+        companyName: aff === "مقاول" ? document.getElementById("aa2-company").value : "السويدي للكابلات",
+        isEngineer: isEng,
+        fullName: document.getElementById("aa2-name").value.trim(),
+        nationalId: document.getElementById("aa2-nid").value.trim(),
+        mobile: document.getElementById("aa2-phone").value.trim(),
+        jobTitle: document.getElementById("aa2-job").value.trim(),
+        inductionInfo: document.getElementById("aa2-induction-info").value.trim(),
+        examScore: document.getElementById("aa2-score").value,
+        trainingDate: document.getElementById("aa2-trn-date").value,
+        validityFrom: document.getElementById("aa2-val-from").value,
+        validityTo: document.getElementById("aa2-val-to").value,
+        examPhotoUrl,
+        authFormUrl
+      };
+
+      const res = await window.callApi("saveAaCandidateV2", { aaData }, true);
+      if (res.status !== "success") throw new Error(res.message);
+
+      window.showMessage(document.getElementById("aa2-msg"), res.message, true);
+      window.clearPtwV2Photo("aa_exam", "aa2-exam-photo", "aa2-exam-preview");
+      window.clearPtwV2Photo("aa_auth", "aa2-auth-photo", "aa2-auth-preview");
+      document.getElementById("aa2-form").reset();
+      window.initPtwAaV2Page();
+    } catch (err) {
+      alert("❌ " + err.message);
+    } finally {
+      window.hideLoader();
+      btn.disabled = false;
+    }
+  };
+
+  window.loadAaRegistryV2 = async function () {
+    const cont = document.getElementById("aa2-list-container");
+    if (!cont) return;
+    const project = document.getElementById("aa2-filter-proj")?.value || "ALL";
+    cont.innerHTML = '<p style="text-align:center; padding:18px;"><i class="fas fa-spinner fa-spin"></i> جاري تحميل سجل المعتمدين...</p>';
+
+    try {
+      const res = await window.callApi("getAaRegistryV2", { project }, true);
+      const list = res.list || [];
+      window._aaV2List = list;
+
+      if (!list.length) {
+        cont.innerHTML = '<p style="text-align:center; padding:18px; color:#666;">لا يوجد معتمدون مسجلون حالياً.</p>';
+        return;
+      }
+
+      let html = `
+        <table class="results-table" style="font-size:0.85rem;">
+          <thead>
+            <tr>
+              <th>الكود</th>
+              <th>الاسم / الهاتف</th>
+              <th>الشركة / الصفة</th>
+              <th>المشروع</th>
+              <th>الامتحان</th>
+              <th>المخالفات</th>
+              <th>المرفقات</th>
+              <th>الحالة</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody>`;
+
+      list.forEach((it, idx) => {
+        let badge = `<span class="badge bg-success">معتمد (Active)</span>`;
+        if (it.status === "Suspended") badge = `<span class="badge" style="background:#fff3cd; color:#856404;">موقوف (إعادة تأهيل)</span>`;
+        else if (it.status === "Disqualified") badge = `<span class="badge bg-danger">مستبعد نهائياً</span>`;
+        else if (it.status === "Rejected") badge = `<span class="badge bg-danger">مرفوض (&lt;70%)</span>`;
+        else if (it.status === "Expired") badge = `<span class="badge" style="background:#e2e8f0; color:#475569;">منتهي الصلاحية</span>`;
+
+        const filesBtns = [];
+        if (it.examPhotoUrl) {
+          filesBtns.push(`<button type="button" onclick="window._viewPtwV2Photos([window._aaV2List[${idx}].examPhotoUrl],'امتحان: '+window._aaV2List[${idx}].fullName)" style="background:#0056b3!important;color:#fff!important;border:none!important;border-radius:5px!important;padding:3px 7px!important;font-size:0.75rem!important;cursor:pointer;margin:2px;">الامتحان</button>`);
+        }
+        if (it.authFormUrl) {
+          filesBtns.push(`<button type="button" onclick="window._viewPtwV2Photos([window._aaV2List[${idx}].authFormUrl],'تفويض: '+window._aaV2List[${idx}].fullName)" style="background:#2c2a29!important;color:#fff!important;border:none!important;border-radius:5px!important;padding:3px 7px!important;font-size:0.75rem!important;cursor:pointer;margin:2px;">التفويض</button>`);
+        }
+
+        let actions = "";
+        if (it.status === "Active") {
+          actions += `<button type="button" onclick="window.promptAaVioV2(${idx})" style="background:#dc3545!important;color:#fff!important;border:none!important;border-radius:5px!important;padding:4px 8px!important;font-size:0.76rem!important;cursor:pointer;margin:2px;">مخالفة PTW</button>`;
+        }
+        if (it.status === "Suspended" || it.status === "Rejected") {
+          actions += `<button type="button" onclick="window.promptAaRetrainV2(${idx})" style="background:#1d6f42!important;color:#fff!important;border:none!important;border-radius:5px!important;padding:4px 8px!important;font-size:0.76rem!important;cursor:pointer;margin:2px;">إعادة تأهيل</button>`;
+        }
+
+        const warnLast = it.hasBeenRetrained && it.status === "Active"
+          ? `<div style="font-size:0.72rem; color:#c8102e; font-weight:bold;">⚠️ إنذار أخير</div>` : "";
+
+        html += `
+          <tr>
+            <td><strong>${it.aaId}</strong></td>
+            <td><strong>${it.fullName}</strong><br><small style="color:#475569;">${it.mobile || "-"} | ${it.nationalId}</small></td>
+            <td>${it.company}<br><small style="color:#64748b;">${it.isEngineer ? "مهندس (بدون تفويض)" : "غير مهندس (بتفويض)"}</small></td>
+            <td>${it.project}</td>
+            <td style="font-weight:bold; color:${it.examScore >= 70 ? "#166534" : "#c8102e"};">${it.examScore}%</td>
+            <td style="font-weight:bold; color:${it.violationsCount > 0 ? "#c8102e" : "#333"};">${it.violationsCount}${warnLast}</td>
+            <td style="white-space:nowrap;">${filesBtns.join("") || "-"}</td>
+            <td>${badge}</td>
+            <td style="white-space:nowrap;">${actions || "-"}</td>
+          </tr>`;
+      });
+
+      html += "</tbody></table>";
+      cont.innerHTML = html;
+    } catch (e) {
+      cont.innerHTML = `<p class="error-message" style="display:block;">${e.message}</p>`;
+    }
+  };
+
+  window.promptAaVioV2 = async function (idx) {
+    const it = window._aaV2List[idx];
+    if (!it) return;
+    const reason = prompt(`تسجيل مخالفة PTW على (${it.fullName}):\nاكتب سبب المخالفة:`);
+    if (!reason || !reason.trim()) return;
+    const permitNo = prompt("رقم التصريح (اختياري):") || "";
+    try {
+      const res = await window.callApi("logAaViolationV2", { aaId: it.aaId, permitNo, reason: reason.trim(), project: it.project });
+      alert(res.message);
+      window.loadAaRegistryV2();
+    } catch (e) { alert("❌ " + e.message); }
+  };
+
+  window.promptAaRetrainV2 = async function (idx) {
+    const it = window._aaV2List[idx];
+    if (!it) return;
+    const s = prompt(`إعادة تأهيل (${it.fullName}):\nأدخل نتيجة الامتحان الجديد % (الحد الأدنى 70%):`);
+    if (s === null) return;
+    try {
+      const res = await window.callApi("retrainAaCandidateV2", { aaId: it.aaId, newExamScore: parseFloat(s), retrainDate: getTodayYmd() });
+      alert(res.message);
+      window.loadAaRegistryV2();
+    } catch (e) { alert("❌ " + e.message); }
+  };
+
+  // =================================================================
+  // 2. تحميل قاعدة تقييم المخاطر (public/ra_master.json) وتوليد الورقتين
+  // =================================================================
+  async function loadRaMasterJson() {
+    if (window._raMasterCache) return window._raMasterCache;
+    const resp = await fetch("./ra_master.json");
+    if (!resp.ok) throw new Error("تعذر تحميل ملف public/ra_master.json");
+    window._raMasterCache = await resp.json();
+    return window._raMasterCache;
+  }
+
+  function findRaActivityByCode(code) {
+    if (!window._raMasterCache) return null;
+    for (const sec of window._raMasterCache.sections || []) {
+      for (const act of sec.activities || []) {
+        if (act.code === code) return { sec, act };
+      }
+    }
+    return null;
+  }
+
+  function riskBadgeColor(scoreStr) {
+    const n = parseInt(scoreStr, 10) || 0;
+    if (n >= 15) return { bg: "#dc2626", fg: "#ffffff" };
+    if (n >= 8) return { bg: "#f97316", fg: "#ffffff" };
+    if (n >= 4) return { bg: "#facc15", fg: "#1e293b" };
+    return { bg: "#16a34a", fg: "#ffffff" };
+  }
+
+  function buildSingleRaPageHtml(found, lang, meta) {
+    const { sec, act } = found;
+    const isAr = lang === "ar";
+    const dir = isAr ? "rtl" : "ltr";
+    const hazards = isAr ? act.hazardsAr : act.hazardsEn;
+    const reqs = isAr ? act.reqsAr : act.reqsEn;
+    const title = isAr ? act.titleAr : act.titleEn;
+    const secTitle = isAr ? sec.titleAr : sec.titleEn;
+    const equip = isAr ? act.equipAr : act.equipEn;
+
+    const projLabel = (meta && meta.project) || (isAr ? "مشروعات تسليم المفتاح – شركة السويدي للكابلات" : "Elsewedy Cables – Turnkey Projects");
+    const ptwLabel = (meta && meta.ptwNo) ? ` | PTW: ${meta.ptwNo}` : "";
+
+    let lastStep = "";
+    const hazRowsHtml = hazards.map((h) => {
+      const showStep = h.step !== lastStep;
+      lastStep = h.step;
+      const preC = riskBadgeColor(h.pre[2]);
+      const postC = riskBadgeColor(h.post[2]);
+      return `
+        <tr>
+          <td style="font-weight:700; background:${showStep ? "#f8fafc" : "#fff"}; vertical-align:top;">${showStep ? h.step : ""}</td>
+          <td style="vertical-align:top;">${String(h.hazard || "").replace(/\n/g, "<br>")}</td>
+          <td style="vertical-align:top;">${String(h.risk || "").replace(/\n/g, "<br>")}</td>
+          <td class="num">${h.pre[0]}</td>
+          <td class="num">${h.pre[1]}</td>
+          <td class="num" style="background:${preC.bg}; color:${preC.fg}; font-weight:800;">${h.pre[2]}</td>
+          <td style="vertical-align:top; line-height:1.45;">${String(h.controls || "").replace(/\n/g, "<br>")}</td>
+          <td class="num">${h.post[0]}</td>
+          <td class="num">${h.post[1]}</td>
+          <td class="num" style="background:${postC.bg}; color:${postC.fg}; font-weight:800;">${h.post[2]}</td>
+        </tr>`;
+    }).join("");
+
+    const reqRowsHtml = reqs.map((r) => `
+      <tr>
+        <td style="width:28px; text-align:center; font-weight:800; background:#2c2a29; color:#fff;">${r.n}</td>
+        <td style="width:190px; font-weight:700; background:#f1f5f9;">${r.label}</td>
+        <td>${r.val}</td>
+      </tr>`).join("");
+
+    return `
+      <div class="ra-sheet" dir="${dir}">
+        <table class="hdr-table">
+          <tr>
+            <td style="width:18%; background:#c8102e; color:#fff; text-align:center; font-weight:900; font-size:13px;">
+              ELSEWEDY CABLES<br><span style="font-size:10px; font-weight:600;">TURNKEY PROJECTS</span>
+            </td>
+            <td style="width:60%; text-align:center; background:#2c2a29; color:#fff;">
+              <div style="font-size:13px; font-weight:800;">${isAr ? "تقييم المخاطر وطريقة العمل الموحّد (MSRA)" : "Master Risk Assessment & Method Statement (MSRA)"}</div>
+              <div style="font-size:11px; color:#e2e8f0; margin-top:2px;">${sec.refCode} — ${secTitle}</div>
+            </td>
+            <td style="width:22%; font-size:10px; background:#f8fafc; line-height:1.5;">
+              <b>${isAr ? "كود النشاط:" : "Activity Code:"}</b> ${act.code}<br>
+              <b>${isAr ? "الإصدار:" : "Rev:"}</b> 00 | ${window._raMasterCache.date}<br>
+              <b>${isAr ? "المرجع:" : "Ref:"}</b> ${window._raMasterCache.docRef}${ptwLabel}
+            </td>
+          </tr>
+          <tr>
+            <td colspan="3" style="background:#fff5f5; border-top:2px solid #c8102e; font-size:11.5px;">
+              <b style="color:#c8102e;">${isAr ? "المشروع:" : "Project:"}</b> ${projLabel} &nbsp;|&nbsp;
+              <b style="color:#c8102e;">${isAr ? "النشاط:" : "Activity:"}</b> ${act.code} – ${title}
+            </td>
+          </tr>
+          ${equip ? `<tr><td colspan="3" style="font-size:10px; background:#fafafa;">${equip}</td></tr>` : ""}
+        </table>
+
+        <table class="haz-table">
+          <thead>
+            <tr>
+              <th style="width:12%;">${isAr ? "خطوات العمل" : "Work Steps"}</th>
+              <th style="width:14%;">${isAr ? "المخاطر" : "Hazards"}</th>
+              <th style="width:11%;">${isAr ? "المخاطرة" : "Risk"}</th>
+              <th style="width:3%;">${isAr ? "ح" : "L"}</th>
+              <th style="width:3%;">${isAr ? "ش" : "S"}</th>
+              <th style="width:3.5%;">${isAr ? "م" : "R"}</th>
+              <th style="width:44%;">${isAr ? "التحكم (وفق هرم التحكم)" : "Control Measures (Hierarchy of Controls)"}</th>
+              <th style="width:3%;">${isAr ? "ح" : "L"}</th>
+              <th style="width:3%;">${isAr ? "ش" : "S"}</th>
+              <th style="width:3.5%;">${isAr ? "م" : "R"}</th>
+            </tr>
+          </thead>
+          <tbody>${hazRowsHtml}</tbody>
+        </table>
+
+        <table class="req-table">
+          <thead>
+            <tr><th colspan="3" style="background:#c8102e; color:#fff; text-align:${isAr ? "right" : "left"};">
+              ${isAr ? "متطلبات السلامة التشغيلية والتصاريح للنشاط" : "Operational Safety Requirements & Permits"}
+            </th></tr>
+          </thead>
+          <tbody>${reqRowsHtml}</tbody>
+        </table>
+      </div>`;
+  }
+
+  // دالة عامة لفتح/تحميل/طباعة ورقتي الـ RA لأي كود أو مجموعة أكواد (تعمل من كل الشاشات)
+  window.downloadRaPagesV2 = async function (codes, lang, meta) {
+    try {
+      const codeList = Array.isArray(codes) ? codes : [codes];
+      if (!codeList.length) { alert("لا توجد بنود تقييم مخاطر مرتبطة بهذا التصريح."); return; }
+
+      window.showLoader("جاري تجهيز صفحات تقييم المخاطر (RA)...");
+      await loadRaMasterJson();
+      window.hideLoader();
+
+      const pages = [];
+      codeList.forEach((c) => {
+        const found = findRaActivityByCode(c);
+        if (!found) return;
+        if (lang === "both") {
+          pages.push(buildSingleRaPageHtml(found, "ar", meta));
+          pages.push(buildSingleRaPageHtml(found, "en", meta));
+        } else {
+          pages.push(buildSingleRaPageHtml(found, lang || "ar", meta));
+        }
+      });
+
+      if (!pages.length) { alert("لم يتم العثور على الأكواد داخل ملف ra_master.json."); return; }
+
+      const win = window.open("", "_blank");
+      if (!win) { alert("يرجى السماح بفتح النوافذ المنبثقة (Pop-ups) للطباعة وتحميل الـ PDF."); return; }
+
+      win.document.write(`<!DOCTYPE html>
+        <html lang="ar">
+        <head>
+          <meta charset="UTF-8" />
+          <title>Elsewedy RA - ${codeList.join("_")}</title>
+          <style>
+            @page { size: A4 landscape; margin: 7mm; }
+            body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; margin: 0; padding: 12px; background: #e2e8f0; color: #1e293b; }
+            .top-bar { display:flex; justify-content:space-between; align-items:center; background:#2c2a29; color:#fff; padding:10px 16px; border-radius:8px; margin-bottom:14px; }
+            .top-bar button { background:#c8102e; color:#fff; border:none; padding:8px 18px; border-radius:6px; font-weight:700; cursor:pointer; font-size:14px; }
+            .ra-sheet { background:#fff; padding:10px; margin-bottom:18px; box-shadow:0 2px 8px rgba(0,0,0,0.12); page-break-after:always; }
+            .ra-sheet:last-child { page-break-after:auto; }
+            table { width:100%; border-collapse:collapse; margin-bottom:8px; }
+            th, td { border:1px solid #94a3b8; padding:4px 5px; font-size:9.5px; }
+            .haz-table th { background:#2c2a29; color:#fff; font-weight:700; text-align:center; }
+            .haz-table td.num { text-align:center; font-weight:700; }
+            .req-table td { font-size:9.5px; }
+            @media print {
+              body { background:#fff; padding:0; }
+              .top-bar { display:none !important; }
+              .ra-sheet { box-shadow:none; padding:0; margin:0; }
+              * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="top-bar">
+            <div><strong>Elsewedy Cables — Risk Assessment Pack (${codeList.join(", ")})</strong></div>
+            <button onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+          </div>
+          ${pages.join("")}
+        </body>
+        </html>`);
+      win.document.close();
+    } catch (e) {
+      window.hideLoader();
+      alert("❌ " + e.message);
+    }
+  };
+
+  // =================================================================
+  // 3. شاشة تسجيل تصريح عمل جديد (PtwIssuePermit — التيم ليدر)
+  // =================================================================
+  window.initPtwIssueV2Page = async function () {
+    populateProjectSelect("ptw2-project", false);
+    const now = new Date();
+    document.getElementById("ptw2-issue-date").value = getTodayYmd();
+    document.getElementById("ptw2-issue-time").value = formatTime24To12(getNowTime24());
+    document.getElementById("ptw2-hse-leader").value = (typeof currentUser !== "undefined" && currentUser) ? currentUser.username : "";
+
+    const vf = document.getElementById("ptw2-valid-from");
+    if (!vf.value) {
+      vf.value = getTodayYmd();
+      window.autoCalcPtw2ValidTo();
+    }
+
+    // تحميل أقسام الـ RA من ra_master.json
+    const secSel = document.getElementById("ptw2-ra-section");
+    if (secSel && secSel.options.length <= 1) {
+      try {
+        const ra = await loadRaMasterJson();
+        secSel.innerHTML = '<option value="">-- اختر القسم --</option>';
+        (ra.sections || []).forEach((s) => {
+          secSel.add(new Option(`ق${s.secNum} | ${s.titleAr} (${s.activities.length})`, s.secNum));
+        });
+      } catch (e) {
+        secSel.innerHTML = '<option value="">تعذر تحميل ra_master.json</option>';
+      }
+    }
+  };
+
+  window.autoCalcPtw2ValidTo = function () {
+    const vf = document.getElementById("ptw2-valid-from").value;
+    const vt = document.getElementById("ptw2-valid-to");
+    if (!vf || !vt) return;
+    const d = new Date(vf + "T00:00:00");
+    d.setDate(d.getDate() + 7);
+    const maxStr = d.toLocaleDateString("en-CA");
+    vt.min = vf;
+    vt.max = maxStr;
+    vt.value = maxStr;
+  };
+
+  window.handlePtw2ProjectChange = async function () {
+    const proj = document.getElementById("ptw2-project").value;
+    const serialEl = document.getElementById("ptw2-serial-badge");
+    const aaSel = document.getElementById("ptw2-aa-select");
+    document.getElementById("ptw2-aa-company").value = "";
+    document.getElementById("ptw2-aa-phone").value = "";
+
+    if (!proj) {
+      serialEl.textContent = "-- اختر المشروع أولاً --";
+      aaSel.innerHTML = '<option value="">-- اختر المشروع أولاً --</option>';
+      return;
+    }
+
+    serialEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري توليد السيريال...';
+    aaSel.innerHTML = '<option value="">جاري تحميل المعتمدين (Active)...</option>';
+
+    try {
+      const [serRes, aaRes] = await Promise.all([
+        window.callApi("getNextPtwSerialV2", { project: proj }, true),
+        window.callApi("getAaRegistryV2", { project: proj, onlyActive: true }, true)
+      ]);
+
+      serialEl.textContent = serRes.serial || "PTW-NEW";
+      if (serRes.serverDate) document.getElementById("ptw2-issue-date").value = serRes.serverDate;
+      if (serRes.serverTime12H) document.getElementById("ptw2-issue-time").value = serRes.serverTime12H;
+
+      window._ptw2ActiveAaList = aaRes.list || [];
+      aaSel.innerHTML = '<option value="">-- اختر مقدم الطلب المعتمد (AA) --</option>';
+      if (window._ptw2ActiveAaList.length === 0) {
+        aaSel.innerHTML = '<option value="">⚠️ لا يوجد AA معتمدون لهذا المشروع — سجلهم أولاً</option>';
+      } else {
+        window._ptw2ActiveAaList.forEach((a) => {
+          aaSel.add(new Option(`${a.fullName} — ${a.company} (${a.aaId})`, a.aaId));
+        });
+      }
+    } catch (e) {
+      serialEl.textContent = "خطأ في التوليد";
+      alert(e.message);
+    }
+  };
+
+  window.handlePtw2AaSelect = function () {
+    const id = document.getElementById("ptw2-aa-select").value;
+    const found = window._ptw2ActiveAaList.find((a) => a.aaId === id);
+    document.getElementById("ptw2-aa-company").value = found ? `${found.company} (${found.affiliation})` : "";
+    document.getElementById("ptw2-aa-phone").value = found ? (found.mobile || "-") : "";
+  };
+
+  window.populatePtw2RaActivities = function () {
+    const secNum = document.getElementById("ptw2-ra-section").value;
+    const actSel = document.getElementById("ptw2-ra-activity");
+    actSel.innerHTML = '<option value="">-- اختر النشاط --</option>';
+    if (!secNum || !window._raMasterCache) return;
+    const sec = (window._raMasterCache.sections || []).find((s) => s.secNum === secNum);
+    if (!sec) return;
+    sec.activities.forEach((a) => {
+      actSel.add(new Option(`${a.code} | ${a.titleAr}`, a.code));
+    });
+  };
+
+  window.addPtw2RaCode = function () {
+    const code = document.getElementById("ptw2-ra-activity").value;
+    if (!code) return;
+    if (!window._ptw2SelectedRaCodes.includes(code)) {
+      window._ptw2SelectedRaCodes.push(code);
+      renderPtw2RaChips();
+    }
+  };
+
+  window.removePtw2RaCode = function (code) {
+    window._ptw2SelectedRaCodes = window._ptw2SelectedRaCodes.filter((c) => c !== code);
+    renderPtw2RaChips();
+  };
+
+  function renderPtw2RaChips() {
+    const box = document.getElementById("ptw2-ra-chips");
+    if (!box) return;
+    if (!window._ptw2SelectedRaCodes.length) {
+      box.innerHTML = '<small style="color:#64748b;">لم يتم اختيار بنود تقييم مخاطر بعد.</small>';
+      return;
+    }
+    box.innerHTML = window._ptw2SelectedRaCodes.map((c) => {
+      const f = findRaActivityByCode(c);
+      const label = f ? `${c} - ${f.act.titleAr.substring(0, 48)}` : c;
+      return `
+        <span style="display:inline-flex; align-items:center; gap:6px; background:#dbeafe; color:#1e3a8a; padding:5px 10px; border-radius:20px; font-size:0.82rem; font-weight:700;">
+          ${label}
+          <i class="fas fa-times-circle" style="cursor:pointer; color:#c8102e;" onclick="window.removePtw2RaCode('${c}')"></i>
+        </span>`;
+    }).join("");
+  }
+
+  window.addPtw2ScopeItem = function () {
+    const inp = document.getElementById("ptw2-scope-input");
+    const txt = (inp?.value || "").trim();
+    if (!txt) return;
+    window._ptw2ScopeItems.push(txt);
+    inp.value = "";
+    inp.focus();
+    renderPtw2ScopeList();
+  };
+
+  window.importStepsFromSelectedRa = function () {
+    if (!window._ptw2SelectedRaCodes.length) {
+      alert("اختر بند تقييم مخاطر (RA) أولاً لاستيراد خطواته.");
+      return;
+    }
+    let added = 0;
+    window._ptw2SelectedRaCodes.forEach((c) => {
+      const f = findRaActivityByCode(c);
+      if (f && Array.isArray(f.act.stepsAr)) {
+        f.act.stepsAr.forEach((st) => {
+          if (!window._ptw2ScopeItems.includes(st)) {
+            window._ptw2ScopeItems.push(st);
+            added++;
+          }
+        });
+      }
+    });
+    renderPtw2ScopeList();
+    if (added === 0) alert("كل خطوات البند المختار مضافة بالفعل.");
+  };
+
+  window.removePtw2ScopeItem = function (idx) {
+    window._ptw2ScopeItems.splice(idx, 1);
+    renderPtw2ScopeList();
+  };
+
+  function renderPtw2ScopeList() {
+    const box = document.getElementById("ptw2-scope-list");
+    if (!box) return;
+    if (!window._ptw2ScopeItems.length) {
+      box.innerHTML = '<small style="color:#64748b;">أضف بنود العمل (1، 2، 3...) لتظهر كـ Checklist للمشرف في كارت STARRT.</small>';
+      return;
+    }
+    box.innerHTML = window._ptw2ScopeItems.map((txt, idx) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:5px;">
+        <span><strong style="color:#1d6f42;">${idx + 1}.</strong> ${txt}</span>
+        <button type="button" onclick="window.removePtw2ScopeItem(${idx})" style="background:#dc3545; color:#fff; border:none; border-radius:4px; padding:2px 8px; cursor:pointer; font-size:0.75rem;">حذف</button>
+      </div>`).join("");
+  }
+
+  window.removePtw2Supervisor = function (id) {
+    window._ptw2Supervisors = window._ptw2Supervisors.filter((s) => s.id !== id);
+    renderPtw2SupervisorsChips();
+  };
+
+  function renderPtw2SupervisorsChips() {
+    const box = document.getElementById("ptw2-supervisors-chips");
+    if (!box) return;
+    if (!window._ptw2Supervisors.length) {
+      box.innerHTML = '<small style="color:#64748b;">لم يتم اختيار مشرفين بعد.</small>';
+      return;
+    }
+    box.innerHTML = window._ptw2Supervisors.map((s) => `
+      <span style="display:inline-flex; align-items:center; gap:6px; background:#e2e8f0; color:#1e293b; padding:5px 10px; border-radius:20px; font-size:0.84rem; font-weight:700;">
+        ${s.name} (${s.id})
+        <i class="fas fa-times-circle" style="cursor:pointer; color:#c8102e;" onclick="window.removePtw2Supervisor('${s.id}')"></i>
+      </span>`).join("");
+  }
+
+  window.handleCreatePtwV2 = async function (e) {
+    e.preventDefault();
+    if (!window._ptw2SelectedRaCodes.length) { alert("يرجى إضافة بند تقييم مخاطر (RA) واحد على الأقل."); return; }
+    if (!window._ptw2ScopeItems.length) { alert("يرجى إضافة بند واحد على الأقل في وصف الأعمال."); return; }
+    if (!window._ptw2Supervisors.length) { alert("يرجى اختيار مشرف متابع واحد على الأقل في القسم 7."); return; }
+
+    const raSummary = window._ptw2SelectedRaCodes.map((c) => {
+      const f = findRaActivityByCode(c);
+      return f ? `${c}: ${f.act.titleAr}` : c;
+    }).join(" | ");
+
+    const ptwData = {
+      project: document.getElementById("ptw2-project").value,
+      location: document.getElementById("ptw2-location").value.trim(),
+      validFrom: document.getElementById("ptw2-valid-from").value,
+      validTo: document.getElementById("ptw2-valid-to").value,
+      aaId: document.getElementById("ptw2-aa-select").value,
+      category: document.getElementById("ptw2-category").value,
+      raCodes: [...window._ptw2SelectedRaCodes],
+      raSummary,
+      scopeItems: [...window._ptw2ScopeItems],
+      attachmentsNotes: document.getElementById("ptw2-attachments").value.trim(),
+      siteManagerId: document.getElementById("ptw2-site-mgr-id").value,
+      siteManagerName: document.getElementById("ptw2-site-mgr-name").value,
+      supervisors: [...window._ptw2Supervisors]
+    };
+
+    const btn = document.getElementById("ptw2-issue-btn");
+    btn.disabled = true;
+    try {
+      const res = await window.callApi("createPtwPermitV2", { ptwData });
+      if (res.status !== "success") throw new Error(res.message);
+
+      window.showMessage(document.getElementById("ptw2-issue-msg"), res.message, true);
+
+      // إظهار أزرار تحميل الـ RA للتصريح الصادر للتو
+      window._lastIssuedPtwRa = { codes: ptwData.raCodes, project: ptwData.project, ptwNo: res.ptwNo };
+      const afterBox = document.getElementById("ptw2-after-save-ra");
+      if (afterBox) {
+        afterBox.style.display = "block";
+        afterBox.innerHTML = `
+          <div style="background:#f0fdf4; border:1px solid #86efac; padding:12px; border-radius:8px;">
+            <strong style="color:#166534; display:block; margin-bottom:8px;">تم إصدار التصريح (${res.ptwNo}) — تحميل تقييم المخاطر المرفق:</strong>
+            <button type="button" class="btn" style="background:#c8102e; margin:3px;" onclick="window.downloadRaPagesV2(window._lastIssuedPtwRa.codes,'ar',window._lastIssuedPtwRa)">📄 تحميل RA (عربي)</button>
+            <button type="button" class="btn" style="background:#0056b3; margin:3px;" onclick="window.downloadRaPagesV2(window._lastIssuedPtwRa.codes,'en',window._lastIssuedPtwRa)">📄 Download RA (EN)</button>
+            <button type="button" class="btn" style="background:#2c2a29; margin:3px;" onclick="window.downloadRaPagesV2(window._lastIssuedPtwRa.codes,'both',window._lastIssuedPtwRa)">📑 النسختين معاً (عربي + EN)</button>
+          </div>`;
+      }
+
+      // تفريغ الفورم للتصريح التالي
+      window._ptw2SelectedRaCodes = [];
+      window._ptw2ScopeItems = [];
+      window._ptw2Supervisors = [];
+      document.getElementById("ptw2-issue-form").reset();
+      renderPtw2RaChips();
+      renderPtw2ScopeList();
+      renderPtw2SupervisorsChips();
+      document.getElementById("ptw2-serial-badge").textContent = "-- اختر المشروع أولاً --";
+      window.initPtwIssueV2Page();
+    } catch (err) {
+      alert("❌ " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  // =================================================================
+  // 4. شاشة متابعة وإغلاق التصاريح المفتوحة (PtwClosePermit — التيم ليدر)
+  // =================================================================
+  window.initPtwCloseV2Page = function () {
+    populateProjectSelect("ptw2-close-proj", true);
+    window.loadOpenPtwListV2();
+  };
+
+  window.loadOpenPtwListV2 = async function () {
+    const cont = document.getElementById("ptw2-open-list-container");
+    if (!cont) return;
+    const project = document.getElementById("ptw2-close-proj")?.value || "ALL";
+    cont.innerHTML = '<p style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> جاري تحميل التصاريح المفتوحة...</p>';
+
+    try {
+      const res = await window.callApi("getOpenPtwListV2", { project, excludeExpired: false }, true);
+      const list = res.permits || [];
+      window._ptw2OpenPermits = list;
+
+      if (!list.length) {
+        cont.innerHTML = '<p style="text-align:center; padding:20px; color:#666;">لا توجد تصاريح مفتوحة أو منتهية بانتظار الإغلاق.</p>';
+        return;
+      }
+
+      let html = `
+        <table class="results-table" style="font-size:0.86rem;">
+          <thead>
+            <tr>
+              <th>رقم التصريح</th>
+              <th>المشروع / المكان</th>
+              <th>مقدم الطلب (AA)</th>
+              <th>الفئة</th>
+              <th>الصلاحية (7 أيام)</th>
+              <th>أيام STARRT</th>
+              <th>الحالة</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody>`;
+
+      list.forEach((p, idx) => {
+        const stBadge = p.isExpired
+          ? `<span class="badge bg-danger">منتهي الصلاحية (Expired)</span>`
+          : `<span class="badge bg-success">ساري (Open)</span>`;
+
+        html += `
+          <tr style="${p.isExpired ? "background:#fef2f2;" : ""}">
+            <td style="white-space:nowrap;"><strong>${p.ptwNo}</strong></td>
+            <td><strong>${p.project}</strong><br><small style="color:#475569;">${p.location}</small></td>
+            <td>${p.aaName}<br><small style="color:#64748b;">${p.aaCompany}</small></td>
+            <td>${p.category}</td>
+            <td style="white-space:nowrap;">${p.validFrom} ⬅️ ${p.validTo}</td>
+            <td style="text-align:center; font-weight:bold;">${p.starrtDaysCount} يوم</td>
+            <td>${stBadge}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" onclick="window.openClosePtwModalV2(${idx})"
+                      style="background:#c8102e!important; color:#fff!important; border:none!important; border-radius:6px!important; padding:5px 10px!important; font-size:0.8rem!important; cursor:pointer; margin:2px;">
+                <i class="fas fa-lock"></i> إغلاق التصريح
+              </button>
+              <button type="button" onclick="window.downloadRaPagesV2(window._ptw2OpenPermits[${idx}].raCodes,'both',{project:window._ptw2OpenPermits[${idx}].project,ptwNo:window._ptw2OpenPermits[${idx}].ptwNo})"
+                      style="background:#0056b3!important; color:#fff!important; border:none!important; border-radius:6px!important; padding:5px 9px!important; font-size:0.8rem!important; cursor:pointer; margin:2px;">
+                <i class="fas fa-file-pdf"></i> RA
+              </button>
+            </td>
+          </tr>`;
+      });
+
+      html += "</tbody></table>";
+      cont.innerHTML = html;
+    } catch (e) {
+      cont.innerHTML = `<p class="error-message" style="display:block;">${e.message}</p>`;
+    }
+  };
+
+    window.openClosePtwModalV2 = function (idx) {
+    const p = window._ptw2OpenPermits[idx];
+    if (!p) return;
+
+    window._ptw2CloseSpotChecks = [];
+    window.clearPtwV2Photo("ptw_p1", "ptw2-cl-p1", "ptw2-cl-p1-prev");
+    window.clearPtwV2Photo("ptw_p2", "ptw2-cl-p2", "ptw2-cl-p2-prev");
+    window.clearPtwV2Photo("ptw_p3", "ptw2-cl-p3", "ptw2-cl-p3-prev");
+
+    document.getElementById("ptw2-cl-title").textContent = `${p.ptwNo} (${p.project})`;
+    document.getElementById("ptw2-cl-no").value = p.ptwNo;
+    document.getElementById("ptw2-cl-aa-id").value = p.aaId;
+    document.getElementById("ptw2-cl-aa-name").value = p.aaName;
+    document.getElementById("ptw2-cl-is-expired").value = p.isExpired ? "TRUE" : "FALSE";
+
+    document.getElementById("ptw2-cl-expired-box").style.display = p.isExpired ? "block" : "none";
+    const autoNote = document.getElementById("ptw2-cl-auto-time-note");
+    if (autoNote) autoNote.style.display = p.isExpired ? "none" : "block";
+
+    document.getElementById("ptw2-cl-exp-reason").value = "";
+    document.getElementById("ptw2-cl-date").value = p.isExpired ? getTodayYmd() : "";
+    document.getElementById("ptw2-cl-time").value = p.isExpired ? getNowTime24() : "";
+    document.getElementById("ptw2-sc-type").value = "Info";
+    document.getElementById("ptw2-sc-text").value = "";
+    window.togglePtw2ScViolationFields();
+    renderPtw2SpotChecksList();
+
+    document.getElementById("ptw2-close-modal").style.display = "block";
+  };
+
+
+  window.togglePtw2ScViolationFields = function () {
+    const isVio = document.getElementById("ptw2-sc-type").value === "Violation";
+    document.getElementById("ptw2-sc-target-type-wrap").style.display = isVio ? "block" : "none";
+    window.togglePtw2ScTargetPicker();
+  };
+
+  window.togglePtw2ScTargetPicker = function () {
+    const isVio = document.getElementById("ptw2-sc-type").value === "Violation";
+    const isEmp = document.getElementById("ptw2-sc-target-type").value === "Employee";
+    document.getElementById("ptw2-sc-emp-row").style.display = (isVio && isEmp) ? "flex" : "none";
+  };
+
+  window.addPtw2SpotCheckItem = function () {
+    const type = document.getElementById("ptw2-sc-type").value;
+    const text = document.getElementById("ptw2-sc-text").value.trim();
+    if (!text) { alert("اكتب نص الملاحظة أو المخالفة أولاً."); return; }
+
+    let targetType = "Info", targetId = "", targetName = "", location = "";
+    if (type === "Violation") {
+      targetType = document.getElementById("ptw2-sc-target-type").value;
+      if (targetType === "AA") {
+        targetId = document.getElementById("ptw2-cl-aa-id").value;
+        targetName = document.getElementById("ptw2-cl-aa-name").value;
+      } else {
+        targetId = document.getElementById("ptw2-sc-emp-id").value;
+        targetName = document.getElementById("ptw2-sc-emp-name").value;
+        location = document.getElementById("ptw2-sc-loc").value.trim();
+        if (!targetId) { alert("يرجى اختيار الموظف من البوب أب."); return; }
+      }
+    }
+
+    window._ptw2CloseSpotChecks.push({ type, targetType, targetId, targetName, location, text });
+    document.getElementById("ptw2-sc-text").value = "";
+    renderPtw2SpotChecksList();
+  };
+
+  window.removePtw2SpotCheckItem = function (idx) {
+    window._ptw2CloseSpotChecks.splice(idx, 1);
+    renderPtw2SpotChecksList();
+  };
+
+  function renderPtw2SpotChecksList() {
+    const box = document.getElementById("ptw2-sc-list");
+    if (!box) return;
+    if (!window._ptw2CloseSpotChecks.length) {
+      box.innerHTML = '<small style="color:#64748b;">لا توجد ملاحظات Spot Check مضافة (اختياري).</small>';
+      return;
+    }
+    box.innerHTML = window._ptw2CloseSpotChecks.map((sc, idx) => {
+      const tag = sc.type === "Violation"
+        ? `<span class="badge bg-danger">مخالفة على ${sc.targetType === "AA" ? "AA: " : ""}${sc.targetName}</span>`
+        : `<span class="badge" style="background:#dbeafe; color:#1e3a8a;">Info</span>`;
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#fff; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:4px;">
+          <div>${tag} <span style="margin-right:6px;">${sc.text}</span></div>
+          <button type="button" onclick="window.removePtw2SpotCheckItem(${idx})" style="background:#dc3545; color:#fff; border:none; border-radius:4px; padding:2px 7px; font-size:0.74rem; cursor:pointer;">حذف</button>
+        </div>`;
+    }).join("");
+  }
+  window.submitClosePtwV2 = async function () {
+    const ptwNo = document.getElementById("ptw2-cl-no").value;
+    const isExpired = document.getElementById("ptw2-cl-is-expired").value === "TRUE";
+    const expiryReason = document.getElementById("ptw2-cl-exp-reason").value.trim();
+    const actualCloseDate = document.getElementById("ptw2-cl-date").value;
+    const actualCloseTime24 = document.getElementById("ptw2-cl-time").value;
+
+    if (isExpired) {
+      if (!expiryReason) {
+        alert("⛔ هذا التصريح Expired: يجب كتابة سبب عدم الإغلاق في الموعد المحدد.");
+        return;
+      }
+      if (!actualCloseDate || !actualCloseTime24) {
+        alert("⛔ يرجى إدخال التاريخ والوقت الفعلي لإغلاق التصريح.");
+        return;
+      }
+    }
+    if (!window._ptwV2Photos.ptw_p1 || !window._ptwV2Photos.ptw_p2 || !window._ptwV2Photos.ptw_p3) {
+      alert("إلزامي: يرجى رفع صور الـ 3 ورقات كاملة للتصريح المغلق.");
+      return;
+    }
+
+    const btn = document.getElementById("ptw2-cl-submit-btn");
+    const origBtnHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع والإغلاق...';
+
+    try {
+      window.showLoader("جاري رفع ورقة التصريح (1 من 3)...");
+      const photo1Url = await uploadPhotoToDriveV2(window._ptwV2Photos.ptw_p1, `${ptwNo}_P1_${Date.now()}`);
+      window.showLoader("جاري رفع ورقة التصريح (2 من 3)...");
+      const photo2Url = await uploadPhotoToDriveV2(window._ptwV2Photos.ptw_p2, `${ptwNo}_P2_${Date.now()}`);
+      window.showLoader("جاري رفع ورقة التصريح (3 من 3)...");
+      const photo3Url = await uploadPhotoToDriveV2(window._ptwV2Photos.ptw_p3, `${ptwNo}_P3_${Date.now()}`);
+
+      window.showLoader("جاري حفظ إغلاق التصريح وتحديث السجلات...");
+      const closeData = {
+        ptwNo,
+        actualCloseDate: isExpired ? actualCloseDate : "",
+        actualCloseTime: isExpired ? formatTime24To12(actualCloseTime24) : "",
+        expiryReason: isExpired ? expiryReason : "",
+        spotChecks: window._ptw2CloseSpotChecks,
+        photo1Url, photo2Url, photo3Url
+      };
+
+      const res = await window.callApi("closePtwPermitV2", { closeData }, true);
+      if (res.status !== "success") throw new Error(res.message);
+
+      document.getElementById("ptw2-close-modal").style.display = "none";
+      window.showLoader("جاري تحديث قائمة التصاريح...");
+      await window.loadOpenPtwListV2();
+      window.hideLoader();
+      alert(res.message);
+    } catch (e) {
+      window.hideLoader();
+      alert("❌ " + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origBtnHtml;
+    }
+  };
+
+
+  // =================================================================
+  // 5. شاشة تسجيل كارت STARRT اليومي (StarrtNewCard — مشرف السلامة)
+  // =================================================================
+  window.initStarrtNewCardPage = async function () {
+    document.getElementById("st2-date").value = getTodayYmd();
+    document.getElementById("st2-hse-sup").value = (typeof currentUser !== "undefined" && currentUser) ? currentUser.username : "";
+    if (!document.getElementById("st2-start-time").value) {
+      document.getElementById("st2-start-time").value = getNowTime24();
+    }
+
+    const sel = document.getElementById("st2-ptw-select");
+    sel.innerHTML = '<option value="">جاري تحميل التصاريح السارية (Open)...</option>';
+    try {
+      // استبعاد التصاريح المنتهية الصلاحية (> 7 أيام) تلقائياً
+      const res = await window.callApi("getOpenPtwListV2", { project: "ALL", excludeExpired: true }, true);
+      window._st2AvailablePermits = res.permits || [];
+
+      sel.innerHTML = '<option value="">-- اختر تصريح العمل المفتوح --</option>';
+      if (!window._st2AvailablePermits.length) {
+        sel.innerHTML = '<option value="">⚠️ لا توجد تصاريح سارية حالياً في مشاريعك</option>';
+      } else {
+        window._st2AvailablePermits.forEach((p) => {
+          sel.add(new Option(`${p.ptwNo} | ${p.project} — ${p.aaName} (صالح حتى ${p.validTo})`, p.ptwNo));
+        });
+      }
+    } catch (e) {
+      sel.innerHTML = '<option value="">خطأ في تحميل التصاريح</option>';
+    }
+  };
+  window.handleStarrt2PtwSelect = function () {
+    const ptwNo = document.getElementById("st2-ptw-select").value;
+    const p = window._st2AvailablePermits.find((x) => x.ptwNo === ptwNo);
+    const sumBox = document.getElementById("st2-ptw-summary");
+    const chkBox = document.getElementById("st2-scope-checklist");
+    const supSel = document.getElementById("st2-exec-sup-select");
+
+    if (!p) {
+      sumBox.style.display = "none";
+      document.getElementById("st2-project").value = "";
+      document.getElementById("st2-location").value = "";
+      chkBox.innerHTML = '<p style="color:#666; margin:0;">اختر تصريح عمل أولاً لتظهر بنود العمل...</p>';
+      if (supSel) supSel.innerHTML = '<option value="">-- اختر تصريح العمل أولاً --</option>';
+      return;
+    }
+
+    document.getElementById("st2-project").value = p.project;
+    document.getElementById("st2-location").value = p.location;
+
+    sumBox.style.display = "block";
+    sumBox.innerHTML = `
+      <b>التصريح:</b> ${p.ptwNo} &nbsp;|&nbsp; <b>الفئة:</b> ${p.category} &nbsp;|&nbsp;
+      <b>مقدم الطلب (AA):</b> ${p.aaName} (${p.aaCompany}) &nbsp;|&nbsp;
+      <b>أيام العمل المسجلة حتى الآن:</b> ${p.starrtDaysCount} يوم`;
+
+    // تعبئة قائمة مشرفي التنفيذ حصراً من المشرفين المسجلين في التصريح
+    if (supSel) {
+      const sups = Array.isArray(p.supervisors) ? p.supervisors : [];
+      if (!sups.length) {
+        supSel.innerHTML = '<option value="">⚠️ لا يوجد مشرفون مسجلون في هذا التصريح</option>';
+      } else {
+        supSel.innerHTML = sups.length > 1
+          ? '<option value="">-- اختر مشرف التنفيذ من مشرفي التصريح --</option>'
+          : "";
+        sups.forEach((s) => {
+          const label = `${s.name} (${s.id})${s.job ? " - " + s.job : ""}`;
+          const opt = new Option(label, s.id);
+          opt.dataset.supName = `${s.name} (${s.id})`;
+          supSel.add(opt);
+        });
+        // لو التصريح فيه مشرف واحد بس يتم اختياره تلقائياً
+        if (sups.length === 1) supSel.selectedIndex = 0;
+      }
+    }
+
+    // تنزيل بنود وصف العمل من التصريح كـ Checklist
+    const items = p.scopeItems || [];
+    if (!items.length) {
+      chkBox.innerHTML = '<p style="color:#c8102e;">لا توجد بنود مسجلة في التصريح.</p>';
+      return;
+    }
+
+    chkBox.innerHTML = items.map((txt, idx) => `
+      <label style="display:flex; align-items:flex-start; gap:10px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:6px; cursor:pointer; background:#f8fafc;">
+        <input type="checkbox" class="st2-scope-cb" value="${String(txt).replace(/"/g, "&quot;")}" style="width:18px; height:18px; margin-top:2px; accent-color:#1d6f42;" />
+        <span style="font-weight:600; color:#1e293b;">${idx + 1}. ${txt}</span>
+      </label>`).join("");
+  };
+
+  window.handleCreateStarrtV2 = async function (e) {
+    e.preventDefault();
+    const ptwNo = document.getElementById("st2-ptw-select").value;
+    const checked = [...document.querySelectorAll(".st2-scope-cb:checked")].map((cb) => cb.value);
+    if (!checked.length) {
+      alert("يرجى التعليم على بند واحد على الأقل من قائمة أعمال اليوم (Checklist).");
+      return;
+    }
+
+    const supSel = document.getElementById("st2-exec-sup-select");
+    const execSupId = supSel ? supSel.value : "";
+    if (!execSupId) {
+      alert("يرجى اختيار مشرف التنفيذ من قائمة المشرفين المسجلين بالتصريح.");
+      return;
+    }
+    const selectedOpt = supSel.options[supSel.selectedIndex];
+    const execSupName = (selectedOpt && selectedOpt.dataset.supName) || (selectedOpt ? selectedOpt.text : "");
+
+    const starrtData = {
+      ptwNo,
+      location: document.getElementById("st2-location").value.trim(),
+      workersCount: document.getElementById("st2-workers").value,
+      startTime: formatTime24To12(document.getElementById("st2-start-time").value),
+      execSupId,
+      execSupName,
+      equipmentTools: document.getElementById("st2-equipment").value.trim(),
+      selectedScopeItems: checked
+    };
+
+    const btn = document.getElementById("st2-save-btn");
+    btn.disabled = true;
+    try {
+      const res = await window.callApi("createStarrtCardV2", { starrtData });
+      if (res.status !== "success") throw new Error(res.message);
+
+      window.showMessage(document.getElementById("st2-msg"), res.message, true);
+
+      // إظهار أزرار تحميل ورقتي تقييم المخاطر (RA) الخاصة بالشغلانة فوراً
+      const proj = document.getElementById("st2-project").value;
+      window._lastStarrtRa = { codes: res.raCodes || [], project: proj, ptwNo: ptwNo };
+      const raBox = document.getElementById("st2-after-save-ra");
+      if (raBox) {
+        raBox.style.display = "block";
+        raBox.innerHTML = `
+          <strong style="color:#1e3a8a; display:block; margin-bottom:8px;">
+            <i class="fas fa-file-download"></i> تحميل تقييم المخاطر (RA) الخاص بالتصريح (${ptwNo}) لإرفاقه مع كارت STARRT:
+          </strong>
+          <button type="button" class="btn" style="background:#c8102e; margin:3px;" onclick="window.downloadRaPagesV2(window._lastStarrtRa.codes,'ar',window._lastStarrtRa)">📄 تحميل RA (عربي)</button>
+          <button type="button" class="btn" style="background:#0056b3; margin:3px;" onclick="window.downloadRaPagesV2(window._lastStarrtRa.codes,'en',window._lastStarrtRa)">📄 Download RA (EN)</button>
+          <button type="button" class="btn" style="background:#2c2a29; margin:3px;" onclick="window.downloadRaPagesV2(window._lastStarrtRa.codes,'both',window._lastStarrtRa)">📑 النسختين معاً (ورقتين)</button>`;
+      }
+
+      document.getElementById("starrt2-form").reset();
+      document.getElementById("st2-ptw-summary").style.display = "none";
+      document.getElementById("st2-scope-checklist").innerHTML = '<p style="color:#666; margin:0;">اختر تصريح عمل أولاً لتظهر بنود العمل...</p>';
+      if (supSel) supSel.innerHTML = '<option value="">-- اختر تصريح العمل أولاً --</option>';
+      window.initStarrtNewCardPage();
+    } catch (err) {
+      alert("❌ " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+
+  // =================================================================
+  // 6. شاشة متابعة وإغلاق كروت STARRT (StarrtCloseCard — مشرف السلامة)
+  // =================================================================
+  window.initStarrtCloseV2Page = function () {
+    window.loadOpenStarrtListV2();
+  };
+
+  window.loadOpenStarrtListV2 = async function () {
+    const cont = document.getElementById("st2-open-list-container");
+    if (!cont) return;
+    cont.innerHTML = '<p style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> جاري تحميل كروت STARRT المفتوحة...</p>';
+
+    try {
+      const res = await window.callApi("getOpenStarrtListV2", {}, true);
+      const list = res.cards || [];
+      window._st2OpenCards = list;
+
+      if (!list.length) {
+        cont.innerHTML = '<p style="text-align:center; padding:20px; color:#666;">لا توجد كروت STARRT مفتوحة حالياً.</p>';
+        return;
+      }
+
+      let html = `
+        <table class="results-table" style="font-size:0.86rem;">
+          <thead>
+            <tr>
+              <th>الكود / اليوم</th>
+              <th>التصريح / المشروع</th>
+              <th>التاريخ والبدء</th>
+              <th>العمال / مشرف التنفيذ</th>
+              <th>أعمال اليوم</th>
+              <th>الحالة</th>
+              <th>إجراءات (إغلاق + تحميل RA)</th>
+            </tr>
+          </thead>
+          <tbody>`;
+
+      list.forEach((c, idx) => {
+        const badge = c.isExpired
+          ? `<span class="badge bg-danger">منتهي (${c.elapsedHrs} ساعة - Expired)</span>`
+          : `<span class="badge bg-success">مفتوح (${c.elapsedHrs} ساعة)</span>`;
+
+        html += `
+          <tr style="${c.isExpired ? "background:#fef2f2;" : ""}">
+            <td><strong>${c.starrtId}</strong><br><small style="color:#1d6f42; font-weight:bold;">يوم رقم ${c.dayNo}</small></td>
+            <td><strong>${c.ptwNo}</strong><br><small>${c.project} — ${c.location}</small></td>
+            <td style="white-space:nowrap;">${c.cardDate}<br><small>بدء: ${c.startTime}</small></td>
+            <td><b>${c.workersCount}</b> عامل<br><small style="color:#475569;">${c.execSupName}</small></td>
+            <td style="max-width:220px; font-size:0.8rem;">${(c.selectedScope || []).map((s, i) => `${i + 1}) ${s}`).join("<br>")}</td>
+            <td>${badge}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" onclick="window.openCloseStarrtModalV2(${idx})"
+                      style="background:#1d6f42!important; color:#fff!important; border:none!important; border-radius:6px!important; padding:5px 10px!important; font-size:0.8rem!important; cursor:pointer; margin:2px;">
+                <i class="fas fa-lock"></i> إغلاق
+              </button>
+              <button type="button" onclick="window.downloadRaPagesV2(window._st2OpenCards[${idx}].raCodes,'both',{project:window._st2OpenCards[${idx}].project,ptwNo:window._st2OpenCards[${idx}].ptwNo})"
+                      style="background:#0056b3!important; color:#fff!important; border:none!important; border-radius:6px!important; padding:5px 9px!important; font-size:0.8rem!important; cursor:pointer; margin:2px;">
+                <i class="fas fa-file-download"></i> تحميل RA
+              </button>
+            </td>
+          </tr>`;
+      });
+
+      html += "</tbody></table>";
+      cont.innerHTML = html;
+    } catch (e) {
+      cont.innerHTML = `<p class="error-message" style="display:block;">${e.message}</p>`;
+    }
+  };
+
+  window.openCloseStarrtModalV2 = function (idx) {
+    const c = window._st2OpenCards[idx];
+    if (!c) return;
+
+    window.clearPtwV2Photo("st_card", "st2-cl-p1", "st2-cl-p1-prev");
+    window.clearPtwV2Photo("st_tbt", "st2-cl-p2", "st2-cl-p2-prev");
+
+    document.getElementById("st2-cl-title").textContent = `${c.starrtId} (${c.ptwNo})`;
+    document.getElementById("st2-cl-id").value = c.starrtId;
+    document.getElementById("st2-cl-is-expired").value = c.isExpired ? "TRUE" : "FALSE";
+
+    document.getElementById("st2-cl-expired-box").style.display = c.isExpired ? "block" : "none";
+    const autoNote = document.getElementById("st2-cl-auto-time-note");
+    if (autoNote) autoNote.style.display = c.isExpired ? "none" : "block";
+
+    document.getElementById("st2-cl-exp-reason").value = "";
+    document.getElementById("st2-cl-date").value = c.isExpired ? getTodayYmd() : "";
+    document.getElementById("st2-cl-time").value = c.isExpired ? getNowTime24() : "";
+
+    const curW = document.getElementById("st2-cl-current-workers");
+    if (curW) curW.textContent = `(المسجل حالياً: ${c.workersCount} عامل)`;
+    const wInp = document.getElementById("st2-cl-workers");
+    if (wInp) wInp.value = "";
+
+    document.getElementById("starrt2-close-modal").style.display = "block";
+  };
+
+  window.submitCloseStarrtV2 = async function () {
+    const starrtId = document.getElementById("st2-cl-id").value;
+    const isExpired = document.getElementById("st2-cl-is-expired").value === "TRUE";
+    const expiryReason = document.getElementById("st2-cl-exp-reason").value.trim();
+    const actualCloseDate = document.getElementById("st2-cl-date").value;
+    const actualCloseTime24 = document.getElementById("st2-cl-time").value;
+    const updatedWorkersRaw = (document.getElementById("st2-cl-workers")?.value || "").trim();
+
+    if (isExpired) {
+      if (!expiryReason) {
+        alert("⛔ هذا الكارت تجاوز 12 ساعة (Expired): يجب كتابة سبب التأخير.");
+        return;
+      }
+      if (!actualCloseDate || !actualCloseTime24) {
+        alert("⛔ يرجى إدخال التاريخ والوقت الفعلي للإغلاق.");
+        return;
+      }
+    }
+    if (updatedWorkersRaw !== "" && (isNaN(parseInt(updatedWorkersRaw, 10)) || parseInt(updatedWorkersRaw, 10) <= 0)) {
+      alert("يرجى إدخال رقم صحيح أكبر من الصفر لتحديث عدد العمال، أو اتركه فارغاً.");
+      return;
+    }
+    if (!window._ptwV2Photos.st_card || !window._ptwV2Photos.st_tbt) {
+      alert("إلزامي: يرجى رفع صورة كارت STARRT وصورة كشف حضور TBT.");
+      return;
+    }
+
+    const btn = document.getElementById("st2-cl-submit-btn");
+    const origBtnHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع والإغلاق...';
+
+    try {
+      window.showLoader("جاري رفع صورة كارت STARRT (1 من 2)...");
+      const starrtPhotoUrl = await uploadPhotoToDriveV2(window._ptwV2Photos.st_card, `${starrtId}_CARD_${Date.now()}`);
+      window.showLoader("جاري رفع صورة كشف حضور TBT (2 من 2)...");
+      const tbtPhotoUrl = await uploadPhotoToDriveV2(window._ptwV2Photos.st_tbt, `${starrtId}_TBT_${Date.now()}`);
+
+      window.showLoader("جاري إغلاق الكارت وتحديث السجل...");
+      const closeData = {
+        starrtId,
+        actualCloseDate: isExpired ? actualCloseDate : "",
+        actualCloseTime: isExpired ? formatTime24To12(actualCloseTime24) : "",
+        expiryReason: isExpired ? expiryReason : "",
+        updatedWorkers: updatedWorkersRaw !== "" ? parseInt(updatedWorkersRaw, 10) : "",
+        starrtPhotoUrl,
+        tbtPhotoUrl
+      };
+
+      const res = await window.callApi("closeStarrtCardV2", { closeData }, true);
+      if (res.status !== "success") throw new Error(res.message);
+
+      document.getElementById("starrt2-close-modal").style.display = "none";
+      window.showLoader("جاري تحديث كروت STARRT المفتوحة...");
+      await window.loadOpenStarrtListV2();
+      window.hideLoader();
+      alert(res.message);
+    } catch (e) {
+      window.hideLoader();
+      alert("❌ " + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origBtnHtml;
+    }
+  };
+
+
+  // =================================================================
+  // 7. السجل الموحّد للتصاريح والـ STARRT (PtwStarrtRegister — للتيم ليدر)
+  // =================================================================
+  window.initPtwRegisterV2Page = function () {
+    populateProjectSelect("reg2-proj", true);
+    window.loadPtwStarrtRegisterV2();
+  };
+
+  window.switchPtwRegTab = function (tab) {
+    const isPtw = tab === "ptw";
+    document.getElementById("reg2-ptw-container").style.display = isPtw ? "block" : "none";
+    document.getElementById("reg2-starrt-container").style.display = isPtw ? "none" : "block";
+    document.getElementById("reg2-tab-ptw-btn").style.background = isPtw ? "#c8102e" : "#2c2a29";
+    document.getElementById("reg2-tab-starrt-btn").style.background = isPtw ? "#2c2a29" : "#1d6f42";
+  };
+
+  window.loadPtwStarrtRegisterV2 = async function () {
+    const pCont = document.getElementById("reg2-ptw-container");
+    const sCont = document.getElementById("reg2-starrt-container");
+    pCont.innerHTML = '<p style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> جاري تحميل السجل الموحّد...</p>';
+
+    const filters = {
+      project: document.getElementById("reg2-proj")?.value || "ALL",
+      status: document.getElementById("reg2-status")?.value || "ALL",
+      startDate: document.getElementById("reg2-from")?.value || "",
+      endDate: document.getElementById("reg2-to")?.value || ""
+    };
+
+    try {
+      const res = await window.callApi("getPtwStarrtRegisterV2", { filters }, true);
+      window._reg2Permits = res.permits || [];
+      window._reg2Starrts = res.starrts || [];
+
+      // جدول التصاريح
+      if (!window._reg2Permits.length) {
+        pCont.innerHTML = '<p style="text-align:center; padding:20px; color:#666;">لا توجد تصاريح مطابقة.</p>';
+      } else {
+        pCont.innerHTML = `
+          <table class="results-table" style="font-size:0.84rem;">
+            <thead>
+              <tr>
+                <th>رقم التصريح</th>
+                <th>المشروع / المكان</th>
+                <th>الـ AA / الشركة</th>
+                <th>الفئة / الصلاحية</th>
+                <th>وصف الأعمال</th>
+                <th>أيام العمل</th>
+                <th>الحالة والإغلاق</th>
+                <th>الصور والـ RA</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${window._reg2Permits.map((p, idx) => {
+                const stBadge = p.status === "Closed"
+                  ? `<span class="badge bg-success">مغلق</span>`
+                  : p.status === "Expired"
+                    ? `<span class="badge bg-danger">Expired</span>`
+                    : `<span class="badge" style="background:#dbeafe; color:#1e3a8a;">Open</span>`;
+                const closeInfo = p.actualCloseDate
+                  ? `<div style="font-size:0.75rem; color:#475569;">${p.actualCloseDate} ${p.actualCloseTime}</div>` : "";
+                const expInfo = p.expiryReason
+                  ? `<div style="font-size:0.74rem; color:#c8102e;">سبب التأخير: ${p.expiryReason}</div>` : "";
+                const photoBtn = p.photos.length
+                  ? `<button type="button" onclick="window._viewPtwV2Photos(window._reg2Permits[${idx}].photos,'تصريح: '+window._reg2Permits[${idx}].ptwNo)" style="background:#2c2a29!important;color:#fff!important;border:none!important;border-radius:5px!important;padding:4px 8px!important;font-size:0.76rem!important;cursor:pointer;margin:2px;">📸 الصور (${p.photos.length})</button>`
+                  : `<small style="color:#94a3b8;">بدون صور بعد</small>`;
+                const raBtn = (p.raCodes || []).length
+                  ? `<button type="button" onclick="window.downloadRaPagesV2(window._reg2Permits[${idx}].raCodes,'both',{project:window._reg2Permits[${idx}].project,ptwNo:window._reg2Permits[${idx}].ptwNo})" style="background:#0056b3!important;color:#fff!important;border:none!important;border-radius:5px!important;padding:4px 8px!important;font-size:0.76rem!important;cursor:pointer;margin:2px;">📄 RA</button>`
+                  : "";
+                return `
+                  <tr>
+                    <td style="white-space:nowrap;"><strong>${p.ptwNo}</strong><br><small>${p.issueDate}</small></td>
+                    <td><strong>${p.project}</strong><br><small>${p.location}</small></td>
+                    <td>${p.aaName}<br><small>${p.aaCompany} | ${p.aaPhone}</small></td>
+                    <td>${p.category}<br><small>${p.validFrom} ⬅️ ${p.validTo}</small></td>
+                    <td style="max-width:210px; font-size:0.78rem;">${(p.scopeItems || []).map((s, i) => `${i + 1}) ${s}`).join("<br>")}</td>
+                    <td style="text-align:center;"><strong>${p.actualWorkDays}</strong> يوم<br><small>${p.totalWorkers} عامل</small></td>
+                    <td>${stBadge}${closeInfo}${expInfo}</td>
+                    <td style="white-space:nowrap;">${photoBtn} ${raBtn}</td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>`;
+      }
+
+      // جدول كروت STARRT
+      if (!window._reg2Starrts.length) {
+        sCont.innerHTML = '<p style="text-align:center; padding:20px; color:#666;">لا توجد كروت STARRT مطابقة.</p>';
+      } else {
+        sCont.innerHTML = `
+          <table class="results-table" style="font-size:0.84rem;">
+            <thead>
+              <tr>
+                <th>كود الكارت / اليوم</th>
+                <th>التصريح / المشروع</th>
+                <th>التاريخ والوقت</th>
+                <th>العمال / مشرف التنفيذ</th>
+                <th>المشرف السيفتي</th>
+                <th>البنود المنفذة</th>
+                <th>الحالة والإغلاق</th>
+                <th>الصور</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${window._reg2Starrts.map((s, idx) => {
+                const stBadge = s.status === "Closed"
+                  ? `<span class="badge bg-success">مغلق</span>`
+                  : s.status === "Expired"
+                    ? `<span class="badge bg-danger">Expired</span>`
+                    : `<span class="badge" style="background:#dbeafe; color:#1e3a8a;">Open</span>`;
+                const imgs = [s.starrtPhotoUrl, s.tbtPhotoUrl].filter(Boolean);
+                const imgBtn = imgs.length
+                  ? `<button type="button" onclick="window._viewPtwV2Photos([window._reg2Starrts[${idx}].starrtPhotoUrl,window._reg2Starrts[${idx}].tbtPhotoUrl].filter(Boolean),'STARRT & TBT: '+window._reg2Starrts[${idx}].starrtId)" style="background:#1d6f42!important;color:#fff!important;border:none!important;border-radius:5px!important;padding:4px 8px!important;font-size:0.76rem!important;cursor:pointer;">📸 STARRT + TBT</button>`
+                  : `<small style="color:#94a3b8;">-</small>`;
+                return `
+                  <tr>
+                    <td><strong>${s.starrtId}</strong><br><small style="color:#1d6f42;">يوم ${s.dayNo}</small></td>
+                    <td><strong>${s.ptwNo}</strong><br><small>${s.project} — ${s.location}</small></td>
+                    <td style="white-space:nowrap;">${s.cardDate}<br><small>بدء: ${s.startTime} | سُجل: ${s.sysRegTime}</small></td>
+                    <td><b>${s.workersCount}</b> عامل<br><small>${s.execSupName}</small></td>
+                    <td>${s.hseSupervisor}</td>
+                    <td style="max-width:200px; font-size:0.78rem;">${(s.selectedScope || []).map((t, i) => `${i + 1}) ${t}`).join("<br>")}</td>
+                    <td>${stBadge}${s.actualCloseDate ? `<div style="font-size:0.74rem;">${s.actualCloseDate} ${s.actualCloseTime}</div>` : ""}${s.expiryReason ? `<div style="font-size:0.74rem; color:#c8102e;">${s.expiryReason}</div>` : ""}</td>
+                    <td style="white-space:nowrap;">${imgBtn}</td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>`;
+      }
+    } catch (e) {
+      pCont.innerHTML = `<p class="error-message" style="display:block;">${e.message}</p>`;
+    }
   };
 })();

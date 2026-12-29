@@ -8831,6 +8831,529 @@
                         </div>
                     </div>
                 </section>
+                                <!-- ==================================================== -->
+                <!-- 1. سجل وتأهيل مقدمي الطلب المعتمدين (AA)             -->
+                <!-- ==================================================== -->
+                <section id="PtwAuthApplicants" class="page-section" style="display: none">
+                    <h2><i class="fas fa-user-check"></i> سجل وتأهيل مقدمي الطلب المعتمدين (AA)</h2>
+
+                    <div style="background:#fff3cd; border:1px solid #ffeeba; border-right:4px solid #c8102e; padding:12px 15px; border-radius:6px; margin-bottom:16px; font-size:0.9rem; color:#856404;">
+                        <strong><i class="fas fa-gavel"></i> قواعد التأهيل والحوكمة (ECTSS-09):</strong>
+                        اجتياز امتحان PTW بنسبة <b>&ge; 70%</b> مع رفع صورة الامتحان —
+                        <b>التفويض الكتابي (ECTSF.48) إلزامي لغير المهندسين فقط</b> (المهندس بدون تفويض كتابي) —
+                        <b>3 مخالفات = تعليق وإعادة تأهيل</b> — <b>مخالفة رابعة بعد إعادة التأهيل = استبعاد نهائي</b>.
+                    </div>
+
+                    <form id="aa2-form" class="app-form" onsubmit="window.handleSaveAaV2(event)">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="aa2-project" class="required">المشروع:</label>
+                                <select id="aa2-project" required onchange="window.handleAaV2ProjectChange()"></select>
+                            </div>
+                            <div class="form-group">
+                                <label for="aa2-affiliation" class="required">التبعية:</label>
+                                <select id="aa2-affiliation" required onchange="window.toggleAaV2Affiliation()">
+                                    <option value="السويدي">موظف السويدي للكابلات</option>
+                                    <option value="مقاول">مندوب مقاول</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="aa2-is-engineer" class="required">هل المرشح مهندس؟</label>
+                                <select id="aa2-is-engineer" required onchange="window.toggleAaV2EngineerRule()">
+                                    <option value="TRUE">نعم (مهندس — بدون تفويض كتابي)</option>
+                                    <option value="FALSE">لا (غير مهندس — يُلزم تفويض كتابي)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- اختيار موظف السويدي من البوب أب -->
+                        <div id="aa2-sewedy-picker-box" class="form-row" style="background:#f8f9fa; padding:12px; border:1px solid #dee2e6; border-radius:6px; margin-bottom:14px;">
+                            <div class="form-group" style="margin-bottom:0; flex:2;">
+                                <label class="required">اختيار الموظف من قاعدة بيانات السويدي:</label>
+                                <input type="text" id="aa2-sewedy-display" readonly placeholder="اضغط لاختيار الموظف..." style="cursor:pointer; background:#fff;" onclick="window.openPtwEmpPicker('aa_sewedy')" />
+                            </div>
+                            <div class="form-group" style="margin-bottom:0; display:flex; align-items:flex-end;">
+                                <button type="button" class="btn" style="background:#0056b3;" onclick="window.openPtwEmpPicker('aa_sewedy')">
+                                    <i class="fas fa-search"></i> اختيار موظف
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- اختيار مندوب المقاول من سجل الـ Induction -->
+                        <div id="aa2-contractor-picker-box" style="display:none; background:#f8f9fa; padding:12px; border:1px solid #dee2e6; border-radius:6px; margin-bottom:14px;">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="aa2-company" class="required">شركة المقاول:</label>
+                                    <select id="aa2-company">
+                                        <option value="">-- اختر المشروع أولاً --</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>البحث في سجل التوعية (Induction):</label>
+                                    <div style="display:flex; gap:8px;">
+                                        <input type="text" id="aa2-ind-search" placeholder="اكتب الاسم أو الرقم القومي..." />
+                                        <button type="button" class="btn" style="background:#1d6f42; white-space:nowrap;" onclick="window.searchAaV2Induction()">
+                                            <i class="fas fa-search"></i> بحث في Induction
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="aa2-ind-results" style="margin-top:8px;"></div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="aa2-name" class="required">الاسم بالكامل:</label>
+                                <input type="text" id="aa2-name" required placeholder="يُعبأ تلقائياً بعد الاختيار..." />
+                            </div>
+                            <div class="form-group">
+                                <label for="aa2-nid" class="required">كود الموظف / الرقم القومي:</label>
+                                <input type="text" id="aa2-nid" required placeholder="الكود أو الرقم القومي..." />
+                            </div>
+                            <div class="form-group">
+                                <label for="aa2-phone" class="required">رقم التليفون:</label>
+                                <input type="text" id="aa2-phone" required placeholder="01xxxxxxxxx" />
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="aa2-job" class="required">المسمى الوظيفي:</label>
+                                <input type="text" id="aa2-job" required placeholder="مهندس موقع / مشرف تنفيذ..." />
+                            </div>
+                            <div class="form-group">
+                                <label for="aa2-induction-info">حالة/تاريخ التوعية (Induction):</label>
+                                <input type="text" id="aa2-induction-info" placeholder="تُعبأ تلقائياً من سجل التوعية" />
+                            </div>
+                            <div class="form-group">
+                                <label for="aa2-score" class="required">نتيجة الامتحان % (الحد الأدنى 70%):</label>
+                                <input type="number" id="aa2-score" min="0" max="100" step="1" required placeholder="مثال: 85" />
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="aa2-trn-date" class="required">تاريخ تدريب وامتحان PTW:</label>
+                                <input type="date" id="aa2-trn-date" required />
+                            </div>
+                            <div class="form-group">
+                                <label for="aa2-val-from" class="required">صلاحية الاعتماد (من):</label>
+                                <input type="date" id="aa2-val-from" required />
+                            </div>
+                            <div class="form-group">
+                                <label for="aa2-val-to" class="required">صلاحية الاعتماد (إلى):</label>
+                                <input type="date" id="aa2-val-to" required />
+                            </div>
+                        </div>
+
+                        <!-- مرفقات AA: صورة الامتحان (دائماً) + التفويض الكتابي (لغير المهندسين فقط) -->
+                        <div class="form-row">
+                            <div class="form-group" style="border:2px dashed #0056b3; padding:14px; text-align:center; border-radius:8px; background:#fff;">
+                                <label for="aa2-exam-photo" class="required" style="color:#0056b3; cursor:pointer; margin:0;">
+                                    <i class="fas fa-file-alt" style="font-size:1.5em; display:block; margin-bottom:5px;"></i>
+                                    صورة ورقة الامتحان (إلزامي)
+                                </label>
+                                <input type="file" id="aa2-exam-photo" accept="image/*" style="display:none;" onchange="window.handlePtwV2PhotoInput('aa_exam', this, 'aa2-exam-preview')" />
+                                <div id="aa2-exam-preview" style="margin-top:8px;"></div>
+                            </div>
+
+                            <div id="aa2-auth-form-box" class="form-group" style="display:none; border:2px dashed #c8102e; padding:14px; text-align:center; border-radius:8px; background:#fff;">
+                                <label for="aa2-auth-photo" class="required" style="color:#c8102e; cursor:pointer; margin:0;">
+                                    <i class="fas fa-file-signature" style="font-size:1.5em; display:block; margin-bottom:5px;"></i>
+                                    صورة التفويض الكتابي ECTSF.48 (لغير المهندسين)
+                                </label>
+                                <input type="file" id="aa2-auth-photo" accept="image/*" style="display:none;" onchange="window.handlePtwV2PhotoInput('aa_auth', this, 'aa2-auth-preview')" />
+                                <div id="aa2-auth-preview" style="margin-top:8px;"></div>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="aa2-save-btn" class="btn" style="width:100%;">
+                            <i class="fas fa-save"></i> اعتماد وحفظ مقدم الطلب (AA)
+                        </button>
+                        <p id="aa2-msg" class="success-message" style="display:none;"></p>
+                    </form>
+
+                    <hr style="margin:24px 0;" />
+
+                    <div class="app-form">
+                        <div class="filter-controls">
+                            <div class="form-group">
+                                <label>فلترة المشروع:</label>
+                                <select id="aa2-filter-proj" onchange="window.loadAaRegistryV2()">
+                                    <option value="ALL">كل المشاريع</option>
+                                </select>
+                            </div>
+                            <button type="button" class="btn" onclick="window.loadAaRegistryV2()">
+                                <i class="fas fa-sync"></i> تحديث السجل
+                            </button>
+                        </div>
+                        <div id="aa2-list-container" class="results-table-container">
+                            <p style="text-align:center; padding:20px;">جاري التحميل...</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================================================== -->
+                <!-- 2. تسجيل تصريح عمل جديد (التيم ليدر)                  -->
+                <!-- ==================================================== -->
+                <section id="PtwIssuePermit" class="page-section" style="display: none">
+                    <h2><i class="fas fa-file-signature"></i> تسجيل تصريح عمل جديد (PTW)</h2>
+
+                    <form id="ptw2-issue-form" class="app-form" onsubmit="window.handleCreatePtwV2(event)">
+                        <!-- المشروع + السيريال التلقائي للمشروع -->
+                        <div class="form-row">
+                            <div class="form-group" style="flex:2;">
+                                <label for="ptw2-project" class="required">المشروع:</label>
+                                <select id="ptw2-project" required onchange="window.handlePtw2ProjectChange()"></select>
+                            </div>
+                            <div class="form-group" style="flex:1.5;">
+                                <label>رقم التصريح المتسلسل (اكتبه على الورق):</label>
+                                <div id="ptw2-serial-badge" style="height:42px; display:flex; align-items:center; justify-content:center; background:#fff5f5; border:2px dashed #c8102e; border-radius:6px; font-weight:800; font-size:1.1rem; color:#c8102e; letter-spacing:1px;">
+                                    -- اختر المشروع أولاً --
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- مكان العمل بالتفصيل (منفصل تحت المشروع) -->
+                        <div class="form-group">
+                            <label for="ptw2-location" class="required">مكان العمل بالتفصيل (Location):</label>
+                            <input type="text" id="ptw2-location" required placeholder="اكتب الموقع / الزون / المحور / الغرفة بالتفصيل..." />
+                        </div>
+
+                        <!-- التاريخ والوقت (منفصلين وتلقائيين بنظام 12 ساعة) + الصلاحية (7 أيام) -->
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>تاريخ التسجيل (تلقائي):</label>
+                                <input type="text" id="ptw2-issue-date" readonly style="background:#f1f5f9; font-weight:bold;" />
+                            </div>
+                            <div class="form-group">
+                                <label>وقت التسجيل (12 ساعة):</label>
+                                <input type="text" id="ptw2-issue-time" readonly style="background:#f1f5f9; font-weight:bold;" />
+                            </div>
+                            <div class="form-group">
+                                <label for="ptw2-valid-from" class="required">صلاحية التصريح من (From):</label>
+                                <input type="date" id="ptw2-valid-from" required onchange="window.autoCalcPtw2ValidTo()" />
+                            </div>
+                            <div class="form-group">
+                                <label for="ptw2-valid-to" class="required">صلاحية التصريح إلى (Max 7 Days):</label>
+                                <input type="date" id="ptw2-valid-to" required />
+                            </div>
+                        </div>
+
+                        <!-- مقدم الطلب المعتمد (AA) الفعّال -->
+                        <div class="form-row" style="background:#f8fafc; padding:12px; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:14px;">
+                            <div class="form-group" style="flex:2; margin-bottom:0;">
+                                <label for="ptw2-aa-select" class="required">مقدم الطلب المعتمد (Authorized Applicant - AA):</label>
+                                <select id="ptw2-aa-select" required onchange="window.handlePtw2AaSelect()">
+                                    <option value="">-- اختر المشروع أولاً --</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>الشركة / التبعية:</label>
+                                <input type="text" id="ptw2-aa-company" readonly style="background:#fff;" />
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label>رقم التليفون:</label>
+                                <input type="text" id="ptw2-aa-phone" readonly style="background:#fff;" />
+                            </div>
+                        </div>
+
+                        <!-- الفئة (اختيار فئة واحدة فقط من الـ 8 فئات) -->
+                        <div class="form-group">
+                            <label for="ptw2-category" class="required">تصنيف / فئة تصريح العمل (Category — اختر فئة واحدة):</label>
+                            <select id="ptw2-category" required>
+                                <option value="">-- اختر الفئة --</option>
+                                <option value="CAT.1 - General (أعمال عامة)">CAT.1 - General (أعمال عامة)</option>
+                                <option value="CAT.2 - Cable Laying (مد الكابلات)">CAT.2 - Cable Laying (مد الكابلات)</option>
+                                <option value="CAT.3 - Operational Areas (مناطق التشغيل)">CAT.3 - Operational Areas (مناطق التشغيل)</option>
+                                <option value="CAT.4 - Hot Work (الأعمال الساخنة)">CAT.4 - Hot Work (الأعمال الساخنة)</option>
+                                <option value="CAT.5 - Excavation Work (أعمال الحفر)">CAT.5 - Excavation Work (أعمال الحفر)</option>
+                                <option value="CAT.6 - Confined Spaces (الأماكن المحصورة)">CAT.6 - Confined Spaces (الأماكن المحصورة)</option>
+                                <option value="CAT.7 - Lifting (أعمال الرفع)">CAT.7 - Lifting (أعمال الرفع)</option>
+                                <option value="CAT.8 - Working at Height (العمل على ارتفاع)">CAT.8 - Working at Height (العمل على ارتفاع)</option>
+                            </select>
+                        </div>
+
+                        <!-- اختيار بنود تقييم المخاطر (MSRA) من ملف ra_master.json -->
+                        <div style="background:#f8f9fa; border:1px solid #dee2e6; border-right:4px solid #0056b3; padding:14px; border-radius:6px; margin-bottom:14px;">
+                            <label class="required" style="color:#0056b3; font-weight:700; display:block; margin-bottom:8px;">
+                                <i class="fas fa-book-medical"></i> تقييم المخاطر المرتبط بالعمل (MSRA / Risk Assessment):
+                            </label>
+                            <div class="form-row">
+                                <div class="form-group" style="flex:1.2;">
+                                    <label>القسم:</label>
+                                    <select id="ptw2-ra-section" onchange="window.populatePtw2RaActivities()">
+                                        <option value="">-- جاري تحميل قاعدة الـ RA --</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="flex:2;">
+                                    <label>النشاط (البند):</label>
+                                    <select id="ptw2-ra-activity">
+                                        <option value="">-- اختر القسم أولاً --</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="display:flex; align-items:flex-end;">
+                                    <button type="button" class="btn" style="background:#0056b3; width:100%;" onclick="window.addPtw2RaCode()">
+                                        <i class="fas fa-plus"></i> إضافة بند RA
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="ptw2-ra-chips" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;"></div>
+                        </div>
+
+                        <!-- نطاق ووصف الأعمال كبنود مرقمة (تنزل Checklist في STARRT) -->
+                        <div style="background:#fff; border:1px solid #dee2e6; border-right:4px solid #1d6f42; padding:14px; border-radius:6px; margin-bottom:14px;">
+                            <label class="required" style="color:#1d6f42; font-weight:700; display:block; margin-bottom:8px;">
+                                <i class="fas fa-list-ol"></i> نطاق ووصف الأعمال (أضف بند بند — ستظهر كـ Checklist في كارت STARRT):
+                            </label>
+                            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                <input type="text" id="ptw2-scope-input" placeholder="اكتب بند العمل (مثال: حفر المسار بطول 50 متر)..." style="flex:1; min-width:220px;" onkeydown="if(event.key==='Enter'){event.preventDefault(); window.addPtw2ScopeItem();}" />
+                                <button type="button" class="btn" style="background:#1d6f42;" onclick="window.addPtw2ScopeItem()">
+                                    <i class="fas fa-plus"></i> إضافة بند
+                                </button>
+                                <button type="button" class="btn" style="background:#475569;" onclick="window.importStepsFromSelectedRa()">
+                                    <i class="fas fa-magic"></i> استيراد خطوات الـ RA
+                                </button>
+                            </div>
+                            <div id="ptw2-scope-list" style="margin-top:10px;"></div>
+                        </div>
+
+                        <!-- الرسومات والمستندات المرفقة -->
+                        <div class="form-group">
+                            <label for="ptw2-attachments">الرسومات أو المستندات المرفقة (Other Drawings / Documents):</label>
+                            <textarea id="ptw2-attachments" rows="3" placeholder="اكتب أسماء أو أرقام الرسومات، خطط الرفع، شهادات المعايرة، أو أي مرفقات أخرى..."></textarea>
+                        </div>
+
+                        <!-- القسم 5 (الاعتماد) والقسم 7 (الإشراف على العمل) -->
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>مدير السلامة بالموقع (تلقائي — اليوزر الحالي):</label>
+                                <input type="text" id="ptw2-hse-leader" readonly style="background:#f1f5f9; font-weight:bold;" />
+                            </div>
+                            <div class="form-group">
+                                <label class="required">مدير موقع السويدي (القسم 5):</label>
+                                <div style="display:flex; gap:6px;">
+                                    <input type="text" id="ptw2-site-mgr-name" readonly required placeholder="اختر مدير الموقع..." style="cursor:pointer; background:#fff;" onclick="window.openPtwEmpPicker('ptw_site_mgr')" />
+                                    <input type="hidden" id="ptw2-site-mgr-id" />
+                                    <button type="button" class="btn" style="background:#2c2a29; white-space:nowrap;" onclick="window.openPtwEmpPicker('ptw_site_mgr')">
+                                        <i class="fas fa-user-tie"></i> اختيار
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- القسم 7: مشرفي التنفيذ / المساحة / أمناء المخازن (يمكن اختيار أكثر من مشرف) -->
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px; border-radius:6px; margin-bottom:16px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                                <label class="required" style="margin:0; font-weight:700;">
+                                    <i class="fas fa-hard-hat"></i> القسم 7 — الإشراف على العمل (مشرف تنفيذ / مساحة / أمين مخزن — يمكنك إضافة أكثر من مشرف):
+                                </label>
+                                <button type="button" class="btn" style="background:#0056b3;" onclick="window.openPtwEmpPicker('ptw_supervisor')">
+                                    <i class="fas fa-user-plus"></i> إضافة مشرف متابع
+                                </button>
+                            </div>
+                            <div id="ptw2-supervisors-chips" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+                                <small style="color:#64748b;">لم يتم اختيار مشرفين بعد.</small>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="ptw2-issue-btn" class="btn" style="width:100%; font-size:1.05rem;">
+                            <i class="fas fa-check-circle"></i> حفظ وإصدار تصريح العمل
+                        </button>
+                        <p id="ptw2-issue-msg" class="success-message" style="display:none;"></p>
+                        <div id="ptw2-after-save-ra" style="display:none; margin-top:12px; text-align:center;"></div>
+                    </form>
+                </section>
+
+                <!-- ==================================================== -->
+                <!-- 3. متابعة وإغلاق التصاريح المفتوحة (التيم ليدر)       -->
+                <!-- ==================================================== -->
+                <section id="PtwClosePermit" class="page-section" style="display: none">
+                    <h2><i class="fas fa-lock"></i> متابعة وإغلاق تصاريح العمل المفتوحة</h2>
+
+                    <div class="app-form">
+                        <div class="filter-controls">
+                            <div class="form-group">
+                                <label>المشروع:</label>
+                                <select id="ptw2-close-proj" onchange="window.loadOpenPtwListV2()">
+                                    <option value="ALL">كل المشاريع</option>
+                                </select>
+                            </div>
+                            <button type="button" class="btn" onclick="window.loadOpenPtwListV2()">
+                                <i class="fas fa-sync"></i> تحديث التصاريح المفتوحة
+                            </button>
+                        </div>
+
+                        <div id="ptw2-open-list-container" class="results-table-container">
+                            <p style="text-align:center; padding:20px;">جاري التحميل...</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================================================== -->
+                <!-- 4. تسجيل كارت STARRT يومي (مشرف السلامة)             -->
+                <!-- ==================================================== -->
+                <section id="StarrtNewCard" class="page-section" style="display: none">
+                    <h2><i class="fas fa-clipboard-check"></i> تسجيل كارت STARRT اليومي</h2>
+
+                    <form id="starrt2-form" class="app-form" onsubmit="window.handleCreateStarrtV2(event)">
+                        <div class="form-row">
+                            <div class="form-group" style="flex:2;">
+                                <label for="st2-ptw-select" class="required">اختر تصريح العمل المفتوح (الساري فقط):</label>
+                                <select id="st2-ptw-select" required onchange="window.handleStarrt2PtwSelect()">
+                                    <option value="">-- جاري تحميل التصاريح السارية --</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="display:flex; align-items:flex-end;">
+                                <button type="button" class="btn" style="background:#2c2a29;" onclick="window.initStarrtNewCardPage()">
+                                    <i class="fas fa-sync"></i> تحديث
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- ملخص تلقائي مسحوب من التصريح -->
+                        <div id="st2-ptw-summary" style="display:none; background:#f0fdf4; border:1px solid #bbf7d0; border-right:4px solid #1d6f42; padding:12px 15px; border-radius:6px; margin-bottom:14px; font-size:0.9rem;"></div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>المشروع (تلقائي):</label>
+                                <input type="text" id="st2-project" readonly style="background:#f1f5f9; font-weight:bold;" />
+                            </div>
+                            <div class="form-group">
+                                <label>تاريخ اليوم (تلقائي):</label>
+                                <input type="text" id="st2-date" readonly style="background:#f1f5f9; font-weight:bold;" />
+                            </div>
+                            <div class="form-group">
+                                <label>مشرف السلامة (تلقائي):</label>
+                                <input type="text" id="st2-hse-sup" readonly style="background:#f1f5f9; font-weight:bold;" />
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group" style="flex:2;">
+                                <label for="st2-location" class="required">مكان العمل (Location):</label>
+                                <input type="text" id="st2-location" required placeholder="يُسحب تلقائياً من التصريح..." />
+                            </div>
+                            <div class="form-group">
+                                <label for="st2-workers" class="required">عدد العمال اليوم (لحساب TBT):</label>
+                                <input type="number" id="st2-workers" min="1" required placeholder="مثال: 12" />
+                            </div>
+                            <div class="form-group">
+                                <label for="st2-start-time" class="required">وقت البدء الفعلي:</label>
+                                <input type="time" id="st2-start-time" required />
+                            </div>
+                        </div>
+
+                        <!-- مشرف التنفيذ المتابع (محاضر TBT للـ KPI) -->
+                                                <!-- مشرف التنفيذ المتابع (يُختار حصراً من المشرفين المسجلين في التصريح) -->
+                        <div class="form-group">
+                            <label for="st2-exec-sup-select" class="required">
+                                مشرف التنفيذ المتابع / محاضر الـ TBT (من مشرفي التصريح فقط — يُحتسب له في الـ KPI):
+                            </label>
+                            <select id="st2-exec-sup-select" required>
+                                <option value="">-- اختر تصريح العمل أولاً --</option>
+                            </select>
+                        </div>
+
+
+                        <!-- المعدات والأدوات المستخدمة -->
+                        <div class="form-group">
+                            <label for="st2-equipment" class="required">المعدات والأدوات المستخدمة اليوم (Equipment / Tools):</label>
+                            <textarea id="st2-equipment" rows="3" required placeholder="اكتب كل المعدات والعدد المستخدمة اليوم..."></textarea>
+                        </div>
+
+                        <!-- وصف العمل كـ Checklist مسحوب تلقائياً من التصريح -->
+                        <div style="background:#fff; border:1px solid #dee2e6; border-right:4px solid #c8102e; padding:14px; border-radius:6px; margin-bottom:16px;">
+                            <label class="required" style="color:#c8102e; font-weight:700; display:block; margin-bottom:8px;">
+                                <i class="fas fa-tasks"></i> وصف عمل اليوم — علّم على البنود التي سيتم تنفيذها اليوم فقط:
+                            </label>
+                            <div id="st2-scope-checklist">
+                                <p style="color:#666; margin:0;">اختر تصريح عمل أولاً لتظهر بنود العمل...</p>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="st2-save-btn" class="btn" style="width:100%; font-size:1.05rem;">
+                            <i class="fas fa-play-circle"></i> فتح وتسجيل كارت STARRT اليومي
+                        </button>
+                        <p id="st2-msg" class="success-message" style="display:none;"></p>
+                        <div id="st2-after-save-ra" style="display:none; margin-top:12px; padding:14px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; text-align:center;"></div>
+                    </form>
+                </section>
+
+                <!-- ==================================================== -->
+                <!-- 5. متابعة وإغلاق كروت STARRT (مشرف السلامة)           -->
+                <!-- ==================================================== -->
+                <section id="StarrtCloseCard" class="page-section" style="display: none">
+                    <h2><i class="fas fa-clock"></i> متابعة وإغلاق كروت STARRT المفتوحة</h2>
+
+                    <div class="app-form">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                            <span style="color:#666; font-size:0.9rem;">
+                                <i class="fas fa-info-circle"></i> أي كارت يتجاوز <b>12 ساعة</b> يتحول تلقائياً إلى <b>Expired</b> ولا يُغلق إلا بكتابة سبب التأخير ووقت الغلق الفعلي + رفع صورتي (STARRT + TBT).
+                            </span>
+                            <button type="button" class="btn" onclick="window.loadOpenStarrtListV2()">
+                                <i class="fas fa-sync"></i> تحديث القائمة
+                            </button>
+                        </div>
+
+                        <div id="st2-open-list-container" class="results-table-container">
+                            <p style="text-align:center; padding:20px;">جاري التحميل...</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================================================== -->
+                <!-- 6. السجل الموحّد للتصاريح وكروت STARRT (للتيم ليدر)    -->
+                <!-- ==================================================== -->
+                <section id="PtwStarrtRegister" class="page-section" style="display: none">
+                    <h2><i class="fas fa-folder-open"></i> السجل الموحّد للتصاريح وكروت STARRT</h2>
+
+                    <div class="app-form">
+                        <div class="filter-controls">
+                            <div class="form-group">
+                                <label>المشروع:</label>
+                                <select id="reg2-proj"><option value="ALL">كل المشاريع</option></select>
+                            </div>
+                            <div class="form-group">
+                                <label>الحالة:</label>
+                                <select id="reg2-status">
+                                    <option value="ALL">الكل</option>
+                                    <option value="Open">مفتوح (Open)</option>
+                                    <option value="Expired">منتهي الصلاحية (Expired)</option>
+                                    <option value="Closed">مغلق (Closed)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>من تاريخ:</label>
+                                <input type="date" id="reg2-from" />
+                            </div>
+                            <div class="form-group">
+                                <label>إلى تاريخ:</label>
+                                <input type="date" id="reg2-to" />
+                            </div>
+                            <button type="button" class="btn" onclick="window.loadPtwStarrtRegisterV2()">
+                                <i class="fas fa-search"></i> بحث
+                            </button>
+                        </div>
+
+                        <!-- شريط التبويبين المدمجين -->
+                        <div style="display:flex; gap:10px; flex-wrap:wrap; margin:12px 0;">
+                            <button type="button" id="reg2-tab-ptw-btn" class="btn" onclick="window.switchPtwRegTab('ptw')">
+                                <i class="fas fa-file-signature"></i> سجل تصاريح العمل (PTW)
+                            </button>
+                            <button type="button" id="reg2-tab-starrt-btn" class="btn" style="background:#2c2a29;" onclick="window.switchPtwRegTab('starrt')">
+                                <i class="fas fa-clipboard-check"></i> سجل كروت STARRT اليومية
+                            </button>
+                        </div>
+
+                        <div id="reg2-ptw-container" class="results-table-container">
+                            <p style="text-align:center; padding:20px; color:#666;">اضغط بحث لعرض السجل...</p>
+                        </div>
+                        <div id="reg2-starrt-container" class="results-table-container" style="display:none;"></div>
+                    </div>
+                </section>
+
+
                 <!-- نافذة بوب أب اختيار موظف للاجتماع (مطابقة لبوب أب التدريب) -->
                 <div
                     id="mtg-emp-modal"
@@ -9124,6 +9647,190 @@
                         ></div>
                     </div>
                 </div>
+                        <!-- 1. بوب أب اختيار موظف السويدي (لمنظومة PTW & STARRT) -->
+        <div id="ptw2-emp-modal" class="modal" style="display:none; z-index:9999;">
+            <div class="modal-content" style="max-width:650px;">
+                <span class="close-btn" onclick="document.getElementById('ptw2-emp-modal').style.display='none'">&times;</span>
+                <h3 style="color:#c8102e; margin-top:0;"><i class="fas fa-users"></i> اختيار موظف من قاعدة البيانات</h3>
+                <input type="text" id="ptw2-emp-search-input" placeholder="ابحث بالاسم أو الكود أو الوظيفة..." oninput="window.filterPtwEmpPicker()" style="width:100%; margin-bottom:10px;" />
+                <div id="ptw2-emp-picker-list" style="max-height:360px; overflow-y:auto; border:1px solid #eee; border-radius:6px;"></div>
+            </div>
+        </div>
+
+                <!-- 2. نافذة إغلاق تصريح العمل (القسم 10 Spot Check + صندوق Expired يظهر عند التأخير فقط + الـ 3 صور) -->
+        <div id="ptw2-close-modal" class="modal" style="display:none; z-index:9998;">
+            <div class="modal-content" style="max-width:780px; max-height:90vh; overflow-y:auto;">
+                <span class="close-btn" onclick="document.getElementById('ptw2-close-modal').style.display='none'">&times;</span>
+                <h3 style="color:#c8102e; margin-top:0;"><i class="fas fa-lock"></i> إغلاق تصريح العمل — <span id="ptw2-cl-title"></span></h3>
+                <input type="hidden" id="ptw2-cl-no" />
+                <input type="hidden" id="ptw2-cl-aa-id" />
+                <input type="hidden" id="ptw2-cl-aa-name" />
+                <input type="hidden" id="ptw2-cl-is-expired" />
+
+                <!-- يظهر فقط لو التصريح Expired (> 7 أيام): السبب + التاريخ والوقت الفعلي -->
+                <div id="ptw2-cl-expired-box" style="display:none; background:#fef2f2; border:2px solid #dc2626; padding:12px; border-radius:8px; margin-bottom:14px;">
+                    <strong style="color:#dc2626;"><i class="fas fa-exclamation-circle"></i> هذا التصريح منتهي الصلاحية (Expired — تجاوز 7 أيام):</strong>
+                    <div class="form-group" style="margin-top:8px;">
+                        <label class="required">سبب عدم الإغلاق في الموعد المحدد:</label>
+                        <textarea id="ptw2-cl-exp-reason" rows="2" placeholder="اكتب سبب التأخير في إغلاق التصريح..."></textarea>
+                    </div>
+                    <div class="form-row" style="margin-bottom:0;">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="required">تاريخ الإغلاق الفعلي:</label>
+                            <input type="date" id="ptw2-cl-date" />
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="required">وقت الإغلاق الفعلي:</label>
+                            <input type="time" id="ptw2-cl-time" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- تنبيه لطيف في الحالة العادية -->
+                <div id="ptw2-cl-auto-time-note" style="background:#f0fdf4; border:1px solid #bbf7d0; padding:8px 12px; border-radius:6px; margin-bottom:12px; font-size:0.86rem; color:#166534;">
+                    <i class="fas fa-clock"></i> سيتم تسجيل تاريخ ووقت الإغلاق تلقائياً لحظة الضغط على تأكيد الإغلاق.
+                </div>
+
+                <!-- القسم 10: HSE Spot Check (Info أو مخالفة على AA / موظف) -->
+                <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:12px; border-radius:8px; margin-bottom:14px;">
+                    <h4 style="margin:0 0 10px 0; color:#2c2a29;"><i class="fas fa-search-plus"></i> القسم 10 — التحقق الموقعي (HSE Spot Check):</h4>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>نوع الملاحظة:</label>
+                            <select id="ptw2-sc-type" onchange="window.togglePtw2ScViolationFields()">
+                                <option value="Info">للعلم فقط (Info)</option>
+                                <option value="Violation">مخالفة / ملاحظة على شخص</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="ptw2-sc-target-type-wrap" style="display:none;">
+                            <label>المخالفة على:</label>
+                            <select id="ptw2-sc-target-type" onchange="window.togglePtw2ScTargetPicker()">
+                                <option value="AA">مقدم الطلب المعتمد (AA) — تُضاف لعدّاد مخالفاته</option>
+                                <option value="Employee">موظف آخر (اختيار من الموظفين)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="ptw2-sc-emp-row" class="form-row" style="display:none;">
+                        <div class="form-group" style="flex:2;">
+                            <label>الموظف المعني:</label>
+                            <div style="display:flex; gap:6px;">
+                                <input type="text" id="ptw2-sc-emp-name" readonly placeholder="اختر الموظف..." onclick="window.openPtwEmpPicker('ptw_spotcheck_emp')" />
+                                <input type="hidden" id="ptw2-sc-emp-id" />
+                                <button type="button" class="btn" style="background:#0056b3;" onclick="window.openPtwEmpPicker('ptw_spotcheck_emp')">اختيار</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>المكان / فين:</label>
+                            <input type="text" id="ptw2-sc-loc" placeholder="مكان المخالفة..." />
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <input type="text" id="ptw2-sc-text" placeholder="اكتب وصف الملاحظة أو المخالفة..." style="flex:1; min-width:200px;" />
+                        <button type="button" class="btn" style="background:#2c2a29;" onclick="window.addPtw2SpotCheckItem()">
+                            <i class="fas fa-plus"></i> إضافة ملاحظة
+                        </button>
+                    </div>
+                    <div id="ptw2-sc-list" style="margin-top:8px;"></div>
+                </div>
+
+                <!-- رفع الـ 3 صور النهائية للتصريح المغلق -->
+                <label class="required" style="font-weight:700; color:#c8102e; display:block; margin-bottom:8px;">
+                    <i class="fas fa-images"></i> رفع صور التصريح المغلق كاملة (3 ورقات — إلزامي):
+                </label>
+                <div class="form-row">
+                    <div class="form-group" style="border:2px dashed #ccc; padding:10px; text-align:center; border-radius:6px;">
+                        <label for="ptw2-cl-p1" style="cursor:pointer; color:#c8102e; margin:0;"><i class="fas fa-camera"></i> صفحة 1</label>
+                        <input type="file" id="ptw2-cl-p1" accept="image/*" style="display:none;" onchange="window.handlePtwV2PhotoInput('ptw_p1', this, 'ptw2-cl-p1-prev')" />
+                        <div id="ptw2-cl-p1-prev" style="margin-top:6px;"></div>
+                    </div>
+                    <div class="form-group" style="border:2px dashed #ccc; padding:10px; text-align:center; border-radius:6px;">
+                        <label for="ptw2-cl-p2" style="cursor:pointer; color:#c8102e; margin:0;"><i class="fas fa-camera"></i> صفحة 2</label>
+                        <input type="file" id="ptw2-cl-p2" accept="image/*" style="display:none;" onchange="window.handlePtwV2PhotoInput('ptw_p2', this, 'ptw2-cl-p2-prev')" />
+                        <div id="ptw2-cl-p2-prev" style="margin-top:6px;"></div>
+                    </div>
+                    <div class="form-group" style="border:2px dashed #ccc; padding:10px; text-align:center; border-radius:6px;">
+                        <label for="ptw2-cl-p3" style="cursor:pointer; color:#c8102e; margin:0;"><i class="fas fa-camera"></i> صفحة 3</label>
+                        <input type="file" id="ptw2-cl-p3" accept="image/*" style="display:none;" onchange="window.handlePtwV2PhotoInput('ptw_p3', this, 'ptw2-cl-p3-prev')" />
+                        <div id="ptw2-cl-p3-prev" style="margin-top:6px;"></div>
+                    </div>
+                </div>
+
+                <button type="button" id="ptw2-cl-submit-btn" class="btn" style="width:100%; background:#1d6f42;" onclick="window.submitClosePtwV2()">
+                    <i class="fas fa-check-double"></i> تأكيد إغلاق التصريح ورفع الصور
+                </button>
+            </div>
+        </div>
+
+        <!-- 3. نافذة إغلاق كارت STARRT اليومي (Expired فقط يطلب التاريخ والوقت + تحديث عدد العمال + صورتي STARRT و TBT) -->
+        <div id="starrt2-close-modal" class="modal" style="display:none; z-index:9998;">
+            <div class="modal-content" style="max-width:650px; max-height:90vh; overflow-y:auto;">
+                <span class="close-btn" onclick="document.getElementById('starrt2-close-modal').style.display='none'">&times;</span>
+                <h3 style="color:#1d6f42; margin-top:0;"><i class="fas fa-clipboard-check"></i> إغلاق كارت STARRT — <span id="st2-cl-title"></span></h3>
+                <input type="hidden" id="st2-cl-id" />
+                <input type="hidden" id="st2-cl-is-expired" />
+
+                <!-- يظهر فقط لو الكارت Expired (> 12 ساعة) -->
+                <div id="st2-cl-expired-box" style="display:none; background:#fef2f2; border:2px solid #dc2626; padding:12px; border-radius:8px; margin-bottom:14px;">
+                    <strong style="color:#dc2626;"><i class="fas fa-exclamation-triangle"></i> هذا الكارت تجاوز 12 ساعة (Expired):</strong>
+                    <div class="form-group" style="margin-top:8px;">
+                        <label class="required">سبب عدم الإغلاق خلال 12 ساعة:</label>
+                        <textarea id="st2-cl-exp-reason" rows="2" placeholder="اكتب سبب التأخير في إغلاق كارت الـ STARRT..."></textarea>
+                    </div>
+                    <div class="form-row" style="margin-bottom:0;">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="required">تاريخ الإغلاق الفعلي:</label>
+                            <input type="date" id="st2-cl-date" />
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="required">وقت الإغلاق الفعلي:</label>
+                            <input type="time" id="st2-cl-time" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- تنبيه لطيف في الحالة العادية -->
+                <div id="st2-cl-auto-time-note" style="background:#f0fdf4; border:1px solid #bbf7d0; padding:8px 12px; border-radius:6px; margin-bottom:12px; font-size:0.86rem; color:#166534;">
+                    <i class="fas fa-clock"></i> سيتم تسجيل تاريخ ووقت الإغلاق تلقائياً لحظة الضغط على تأكيد الإغلاق.
+                </div>
+
+                <!-- تحديث عدد العمال الفعلي (اختياري) -->
+                <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:12px; border-radius:8px; margin-bottom:14px;">
+                    <label for="st2-cl-workers" style="font-weight:700; color:#1e293b; display:block; margin-bottom:6px;">
+                        <i class="fas fa-users"></i> تحديث عدد العمال الفعلي (اختياري):
+                        <span id="st2-cl-current-workers" style="color:#0056b3; font-size:0.9rem; margin-right:6px;"></span>
+                    </label>
+                    <input type="number" id="st2-cl-workers" min="1" placeholder="اكتب العدد الجديد فقط لو زاد/تغير عدد العمال، أو اتركه فارغاً..." style="width:100%;" />
+                </div>
+
+                <label class="required" style="font-weight:700; color:#1d6f42; display:block; margin-bottom:8px;">
+                    <i class="fas fa-camera"></i> رفع صور الإغلاق (صورة كارت STARRT + صورة كشف TBT):
+                </label>
+                <div class="form-row">
+                    <div class="form-group" style="border:2px dashed #1d6f42; padding:12px; text-align:center; border-radius:6px;">
+                        <label for="st2-cl-p1" style="cursor:pointer; color:#1d6f42; margin:0;">
+                            <i class="fas fa-clipboard-list" style="font-size:1.4em; display:block; margin-bottom:4px;"></i> صورة كارت STARRT
+                        </label>
+                        <input type="file" id="st2-cl-p1" accept="image/*" style="display:none;" onchange="window.handlePtwV2PhotoInput('st_card', this, 'st2-cl-p1-prev')" />
+                        <div id="st2-cl-p1-prev" style="margin-top:6px;"></div>
+                    </div>
+                    <div class="form-group" style="border:2px dashed #0056b3; padding:12px; text-align:center; border-radius:6px;">
+                        <label for="st2-cl-p2" style="cursor:pointer; color:#0056b3; margin:0;">
+                            <i class="fas fa-users" style="font-size:1.4em; display:block; margin-bottom:4px;"></i> صورة كشف حضور TBT
+                        </label>
+                        <input type="file" id="st2-cl-p2" accept="image/*" style="display:none;" onchange="window.handlePtwV2PhotoInput('st_tbt', this, 'st2-cl-p2-prev')" />
+                        <div id="st2-cl-p2-prev" style="margin-top:6px;"></div>
+                    </div>
+                </div>
+
+                <button type="button" id="st2-cl-submit-btn" class="btn" style="width:100%; background:#1d6f42;" onclick="window.submitCloseStarrtV2()">
+                    <i class="fas fa-check-circle"></i> تأكيد إغلاق الكارت ورفع الصورتين
+                </button>
+            </div>
+        </div>
+
+
                 <div id="ai-chat-modal" style="display: none">
                     <div id="ai-chat-header">
                         <span>🤖 مساعد السويدي الذكي</span>

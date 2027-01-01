@@ -343,7 +343,7 @@ document.addEventListener("DOMContentLoaded", function () {
     StarrtNewCard: "fas fa-clipboard-check",
     StarrtCloseCard: "fas fa-clock",
     PtwStarrtRegister: "fas fa-folder-open",
-
+    UsersAccessAdmin: "fas fa-user-cog",
   };
   const sectionNames = {
     Dashboard: "لوحة التحكم",
@@ -404,6 +404,7 @@ document.addEventListener("DOMContentLoaded", function () {
     StarrtNewCard: "تسجيل كارت STARRT",
     StarrtCloseCard: "متابعة وإغلاق STARRT",
     PtwStarrtRegister: "سجل التصاريح والـ STARRT",
+    UsersAccessAdmin: "صلاحيات المستخدمين",
 
   };
 
@@ -538,14 +539,15 @@ document.addEventListener("DOMContentLoaded", function () {
       icon: "fas fa-layer-group",
       children: ["NewScaffold", "ActiveScaffolds", "MonitorScaffolds"],
     },
-    {
+        {
       type: "group",
       title: "لوحة تحكم الإدارة",
       icon: "fas fa-cogs",
-      children: ["UserTracking"], // ضفنا التتبع هنا
+      children: ["UserTracking", "UsersAccessAdmin"],
     },
   ];
-
+  window._APP_SECTION_NAMES = sectionNames;
+  window._APP_SIDEBAR_STRUCTURE = sidebarStructure;
   // --- === UTILITY FUNCTIONS (Defined FIRST!) === ---
   function showLoader(message = "جاري التحميل...") {
     const loaderText = loader ? loader.querySelector("p") : null;
@@ -928,6 +930,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (sectionId === "PtwClosePermit") window.initPtwCloseV2Page();
       if (sectionId === "StarrtNewCard") window.initStarrtNewCardPage();
       if (sectionId === "StarrtCloseCard") window.initStarrtCloseV2Page();
+      if (sectionId === "UsersAccessAdmin") window.initUsersAccessAdminPage();
       if (sectionId === "PtwStarrtRegister") window.initPtwRegisterV2Page();
 
       if (sectionId === "MonitorPermits") {
@@ -19285,20 +19288,30 @@ document.addEventListener("click", function (e) {
     window.loadAaRegistryV2();
   };
 
-  window.toggleAaV2Affiliation = function () {
+    window.toggleAaV2Affiliation = function () {
     const isCont = document.getElementById("aa2-affiliation")?.value === "مقاول";
     document.getElementById("aa2-sewedy-picker-box").style.display = isCont ? "none" : "flex";
     document.getElementById("aa2-contractor-picker-box").style.display = isCont ? "block" : "none";
+
+    // سؤال "هل المرشح مهندس؟" يظهر للمقاول فقط ويختفي تماماً للسويدي
+    const engGroup = document.getElementById("aa2-is-engineer-group");
+    if (engGroup) engGroup.style.display = isCont ? "block" : "none";
+
     const compSel = document.getElementById("aa2-company");
     if (compSel) compSel.required = isCont;
     if (isCont) window.handleAaV2ProjectChange();
+
+    window.toggleAaV2EngineerRule();
   };
 
   window.toggleAaV2EngineerRule = function () {
+    const isCont = document.getElementById("aa2-affiliation")?.value === "مقاول";
     const isEng = document.getElementById("aa2-is-engineer")?.value === "TRUE";
     const authBox = document.getElementById("aa2-auth-form-box");
-    if (authBox) authBox.style.display = isEng ? "none" : "block";
+    // مربع التفويض الكتابي يظهر فقط لو كان (مقاول + غير مهندس)
+    if (authBox) authBox.style.display = (isCont && !isEng) ? "block" : "none";
   };
+
 
   window.handleAaV2ProjectChange = async function () {
     const proj = document.getElementById("aa2-project")?.value;
@@ -19368,17 +19381,18 @@ document.addEventListener("click", function (e) {
     document.getElementById("aa2-ind-results").innerHTML = `<small style="color:#166534; font-weight:bold;">✓ تم اختيار (${x.name}) من سجل التوعية.</small>`;
   };
 
-  window.handleSaveAaV2 = async function (e) {
+    window.handleSaveAaV2 = async function (e) {
     e.preventDefault();
-    const isEng = document.getElementById("aa2-is-engineer").value === "TRUE";
     const aff = document.getElementById("aa2-affiliation").value;
+    const isCont = aff === "مقاول";
+    const isEng = isCont ? (document.getElementById("aa2-is-engineer").value === "TRUE") : true;
 
     if (!window._ptwV2Photos.aa_exam) {
       alert("إلزامي: يرجى إرفاق صورة ورقة الامتحان.");
       return;
     }
-    if (!isEng && !window._ptwV2Photos.aa_auth) {
-      alert("إلزامي: لغير المهندسين يجب إرفاق صورة التفويض الكتابي (ECTSF.48).");
+    if (isCont && !isEng && !window._ptwV2Photos.aa_auth) {
+      alert("إلزامي: لمندوب المقاول غير المهندس يجب إرفاق صورة التفويض الكتابي (ECTSF.48).");
       return;
     }
 
@@ -19389,7 +19403,7 @@ document.addEventListener("click", function (e) {
       const examPhotoUrl = await uploadPhotoToDriveV2(window._ptwV2Photos.aa_exam, `AA_EXAM_${Date.now()}`);
 
       let authFormUrl = "";
-      if (!isEng && window._ptwV2Photos.aa_auth) {
+      if (isCont && !isEng && window._ptwV2Photos.aa_auth) {
         window.showLoader("جاري رفع صورة التفويض الكتابي...");
         authFormUrl = await uploadPhotoToDriveV2(window._ptwV2Photos.aa_auth, `AA_AUTH48_${Date.now()}`);
       }
@@ -19398,7 +19412,7 @@ document.addEventListener("click", function (e) {
       const aaData = {
         project: document.getElementById("aa2-project").value,
         affiliation: aff,
-        companyName: aff === "مقاول" ? document.getElementById("aa2-company").value : "السويدي للكابلات",
+        companyName: isCont ? document.getElementById("aa2-company").value : "السويدي للكابلات",
         isEngineer: isEng,
         fullName: document.getElementById("aa2-name").value.trim(),
         nationalId: document.getElementById("aa2-nid").value.trim(),
@@ -19428,6 +19442,7 @@ document.addEventListener("click", function (e) {
       btn.disabled = false;
     }
   };
+
 
   window.loadAaRegistryV2 = async function () {
     const cont = document.getElementById("aa2-list-container");
@@ -19729,9 +19744,11 @@ document.addEventListener("click", function (e) {
   // =================================================================
   // 3. شاشة تسجيل تصريح عمل جديد (PtwIssuePermit — التيم ليدر)
   // =================================================================
+    // =================================================================
+  // 3. شاشة تسجيل تصريح عمل جديد (PtwIssuePermit — التيم ليدر)
+  // =================================================================
   window.initPtwIssueV2Page = async function () {
     populateProjectSelect("ptw2-project", false);
-    const now = new Date();
     document.getElementById("ptw2-issue-date").value = getTodayYmd();
     document.getElementById("ptw2-issue-time").value = formatTime24To12(getNowTime24());
     document.getElementById("ptw2-hse-leader").value = (typeof currentUser !== "undefined" && currentUser) ? currentUser.username : "";
@@ -19741,6 +19758,10 @@ document.addEventListener("click", function (e) {
       vf.value = getTodayYmd();
       window.autoCalcPtw2ValidTo();
     }
+
+    // إخفاء خانة طالب التصريح لحد ما يتم اختيار الـ AA
+    const rr = document.getElementById("ptw2-requester-row");
+    if (rr) rr.style.display = "none";
 
     // تحميل أقسام الـ RA من ra_master.json
     const secSel = document.getElementById("ptw2-ra-section");
@@ -19756,6 +19777,7 @@ document.addEventListener("click", function (e) {
       }
     }
   };
+
 
   window.autoCalcPtw2ValidTo = function () {
     const vf = document.getElementById("ptw2-valid-from").value;
@@ -19809,13 +19831,55 @@ document.addEventListener("click", function (e) {
       alert(e.message);
     }
   };
+  function populatePtw2RequesterDepts() {
+    const sel = document.getElementById("ptw2-requester-dept");
+    if (!sel) return;
+    const rawList = (typeof initialData !== "undefined" && initialData && Array.isArray(initialData.requesters))
+      ? initialData.requesters
+      : [];
+    // استبعاد كلمة "المقاول" من قائمة أقسام السويدي لأنها تتحدد تلقائياً من الـ AA
+    const depts = rawList.filter((r) => String(r).trim() !== "المقاول");
+    sel.innerHTML = '<option value="">-- اختر القسم طالب التصريح --</option>';
+    depts.forEach((d) => sel.add(new Option(d, d)));
+  }
 
   window.handlePtw2AaSelect = function () {
     const id = document.getElementById("ptw2-aa-select").value;
     const found = window._ptw2ActiveAaList.find((a) => a.aaId === id);
     document.getElementById("ptw2-aa-company").value = found ? `${found.company} (${found.affiliation})` : "";
     document.getElementById("ptw2-aa-phone").value = found ? (found.mobile || "-") : "";
+
+    const reqRow = document.getElementById("ptw2-requester-row");
+    const deptGrp = document.getElementById("ptw2-req-dept-group");
+    const contGrp = document.getElementById("ptw2-req-contractor-group");
+    const deptSel = document.getElementById("ptw2-requester-dept");
+    const contDisp = document.getElementById("ptw2-req-contractor-display");
+
+    if (!found) {
+      if (reqRow) reqRow.style.display = "none";
+      if (deptSel) { deptSel.required = false; deptSel.value = ""; }
+      return;
+    }
+
+    if (reqRow) reqRow.style.display = "flex";
+    const isCont = found.affiliation === "مقاول";
+
+    if (isCont) {
+      // مقاول: يُعرف تلقائياً من الـ AA بدون اختيار قسم
+      if (deptGrp) deptGrp.style.display = "none";
+      if (deptSel) { deptSel.required = false; deptSel.value = ""; }
+      if (contGrp) contGrp.style.display = "block";
+      if (contDisp) contDisp.value = `المقاول — ${found.company}`;
+    } else {
+      // سويدي: يختار القسم من عمود RequestersList في ConfigData
+      populatePtw2RequesterDepts();
+      if (contGrp) contGrp.style.display = "none";
+      if (deptGrp) deptGrp.style.display = "block";
+      if (deptSel) deptSel.required = true;
+    }
   };
+
+ 
 
   window.populatePtw2RaActivities = function () {
     const secNum = document.getElementById("ptw2-ra-section").value;
@@ -19930,7 +19994,7 @@ document.addEventListener("click", function (e) {
       </span>`).join("");
   }
 
-  window.handleCreatePtwV2 = async function (e) {
+    window.handleCreatePtwV2 = async function (e) {
     e.preventDefault();
     if (!window._ptw2SelectedRaCodes.length) { alert("يرجى إضافة بند تقييم مخاطر (RA) واحد على الأقل."); return; }
     if (!window._ptw2ScopeItems.length) { alert("يرجى إضافة بند واحد على الأقل في وصف الأعمال."); return; }
@@ -19947,6 +20011,7 @@ document.addEventListener("click", function (e) {
       validFrom: document.getElementById("ptw2-valid-from").value,
       validTo: document.getElementById("ptw2-valid-to").value,
       aaId: document.getElementById("ptw2-aa-select").value,
+      requesterDept: document.getElementById("ptw2-requester-dept")?.value || "",
       category: document.getElementById("ptw2-category").value,
       raCodes: [...window._ptw2SelectedRaCodes],
       raSummary,
@@ -19988,6 +20053,8 @@ document.addEventListener("click", function (e) {
       renderPtw2ScopeList();
       renderPtw2SupervisorsChips();
       document.getElementById("ptw2-serial-badge").textContent = "-- اختر المشروع أولاً --";
+      const rr = document.getElementById("ptw2-requester-row");
+      if (rr) rr.style.display = "none";
       window.initPtwIssueV2Page();
     } catch (err) {
       alert("❌ " + err.message);
@@ -19995,6 +20062,7 @@ document.addEventListener("click", function (e) {
       btn.disabled = false;
     }
   };
+
 
   // =================================================================
   // 4. شاشة متابعة وإغلاق التصاريح المفتوحة (PtwClosePermit — التيم ليدر)
@@ -20556,7 +20624,7 @@ document.addEventListener("click", function (e) {
     document.getElementById("reg2-tab-starrt-btn").style.background = isPtw ? "#2c2a29" : "#1d6f42";
   };
 
-  window.loadPtwStarrtRegisterV2 = async function () {
+    window.loadPtwStarrtRegisterV2 = async function () {
     const pCont = document.getElementById("reg2-ptw-container");
     const sCont = document.getElementById("reg2-starrt-container");
     pCont.innerHTML = '<p style="text-align:center; padding:20px;"><i class="fas fa-spinner fa-spin"></i> جاري تحميل السجل الموحّد...</p>';
@@ -20583,7 +20651,7 @@ document.addEventListener("click", function (e) {
               <tr>
                 <th>رقم التصريح</th>
                 <th>المشروع / المكان</th>
-                <th>الـ AA / الشركة</th>
+                <th>الـ AA / طالب التصريح</th>
                 <th>الفئة / الصلاحية</th>
                 <th>وصف الأعمال</th>
                 <th>أيام العمل</th>
@@ -20612,7 +20680,13 @@ document.addEventListener("click", function (e) {
                   <tr>
                     <td style="white-space:nowrap;"><strong>${p.ptwNo}</strong><br><small>${p.issueDate}</small></td>
                     <td><strong>${p.project}</strong><br><small>${p.location}</small></td>
-                    <td>${p.aaName}<br><small>${p.aaCompany} | ${p.aaPhone}</small></td>
+                    <td>
+                      <strong>${p.aaName}</strong><br>
+                      <small style="color:#0056b3; font-weight:700;">
+                        ${p.subcontractorName ? `المقاول: ${p.subcontractorName}` : (p.requesterDept || "السويدي")}
+                      </small>
+                      <br><small style="color:#64748b;">${p.aaPhone}</small>
+                    </td>
                     <td>${p.category}<br><small>${p.validFrom} ⬅️ ${p.validTo}</small></td>
                     <td style="max-width:210px; font-size:0.78rem;">${(p.scopeItems || []).map((s, i) => `${i + 1}) ${s}`).join("<br>")}</td>
                     <td style="text-align:center;"><strong>${p.actualWorkDays}</strong> يوم<br><small>${p.totalWorkers} عامل</small></td>
@@ -20670,6 +20744,466 @@ document.addEventListener("click", function (e) {
       }
     } catch (e) {
       pCont.innerHTML = `<p class="error-message" style="display:block;">${e.message}</p>`;
+    }
+  };
+})();
+// =================================================================
+// --- وحدة إدارة صلاحيات المستخدمين (الأقسام والمشاريع والـ GPS) ---
+// =================================================================
+(function () {
+  window._uaUsersList = [];
+  window._uaAllProjects = [];
+
+  const PRESETS = {
+    supervisor: [
+      "Dashboard", "StarrtNewCard", "StarrtCloseCard",
+      "NewPermit", "ClosePermit",
+      "NewObservation", "MyObservations",
+      "NewHazard", "MyHazards",
+      "PpeTransactions", "ProjectStockReport",
+      "NewTraining", "TrainingLog",
+      "NewMeeting", "FollowupMeetings",
+      "NewFieldChecklist", "OpenFieldChecklists",
+      "VehicleRegistration", "VehicleInspection",
+      "NewEquipment", "EquipmentInspection",
+      "NewNcrViolation", "MyNCRs",
+      "AccidentReport", "DailyHseReport",
+      "NewScaffold", "ActiveScaffolds"
+    ],
+    teamleader: [
+      "Dashboard", "PtwAuthApplicants", "PtwIssuePermit", "PtwClosePermit", "PtwStarrtRegister",
+      "NewPermit", "ClosePermit", "MonitorPermits",
+      "NewObservation", "MyObservations", "MonitorObservations",
+      "NewHazard", "MyHazards", "MonitorHazards",
+      "PpeTransactions", "ProjectStockReport",
+      "NewTraining", "TrainingLog",
+      "NewMeeting", "FollowupMeetings", "MeetingsLog",
+      "KpiEvaluation", "MonitorKPIs", "ContractorEvaluation",
+      "NewFieldChecklist", "OpenFieldChecklists", "FieldChecklistsLog",
+      "NewContractor", "ContractorAnalytics",
+      "VehicleRegistration", "VehicleInspection", "ManageVehicles",
+      "NewEquipment", "EquipmentInspection", "ManageEquipment",
+      "NewNcrViolation", "MyNCRs", "MonitorNcrViolations",
+      "EmployeeReports", "ManageSafetyTeam",
+      "AccidentReport", "MonitorAccidents", "MYAccidents",
+      "DailyHseReport", "DailyApprovals", "MonitorDailyReports",
+      "ProjectsLeaderboard", "SafetyChampions",
+      "NewScaffold", "ActiveScaffolds", "MonitorScaffolds"
+    ]
+  };
+
+  window.initUsersAccessAdminPage = async function () {
+    const cont = document.getElementById("ua-users-table-container");
+    if (!cont) return;
+    cont.innerHTML = '<p style="text-align:center; padding:25px;"><i class="fas fa-spinner fa-spin"></i> جاري تحميل قائمة المستخدمين والصلاحيات...</p>';
+
+    try {
+      const res = await window.callApi("getUsersAccessAdminData", {}, true);
+      if (res.status !== "success") throw new Error(res.message);
+
+      window._uaUsersList = res.users || [];
+      window._uaAllProjects = res.allProjects || [];
+
+      // تعبئة فلتر الأدوار تلقائياً
+      const roleSel = document.getElementById("ua-role-filter");
+      if (roleSel) {
+        const prev = roleSel.value;
+        const roles = [...new Set(window._uaUsersList.map((u) => u.role).filter(Boolean))].sort();
+        roleSel.innerHTML = '<option value="ALL">كل الأدوار</option>';
+        roles.forEach((r) => roleSel.add(new Option(r, r)));
+        if (prev && [...roleSel.options].some((o) => o.value === prev)) roleSel.value = prev;
+      }
+
+      window.renderUsersAccessTable();
+    } catch (e) {
+      cont.innerHTML = `<p class="error-message" style="display:block;">${e.message}</p>`;
+    }
+  };
+
+  window.renderUsersAccessTable = function () {
+    const cont = document.getElementById("ua-users-table-container");
+    const statsBar = document.getElementById("ua-stats-bar");
+    if (!cont) return;
+
+    const q = (document.getElementById("ua-search-input")?.value || "").toLowerCase().trim();
+    const roleF = document.getElementById("ua-role-filter")?.value || "ALL";
+
+    const filtered = window._uaUsersList.filter((u) => {
+      if (roleF !== "ALL" && u.role !== roleF) return false;
+      if (!q) return true;
+      return (
+        u.username.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.role.toLowerCase().includes(q) ||
+        u.projects.toLowerCase().includes(q)
+      );
+    });
+
+    if (statsBar) {
+      const allCount = window._uaUsersList.length;
+      const gpsExCount = window._uaUsersList.filter((u) => u.exemptGps).length;
+      statsBar.innerHTML = `
+        <span><strong>إجمالي المستخدمين:</strong> ${allCount}</span>
+        <span>|</span>
+        <span><strong>المعروض حالياً:</strong> ${filtered.length}</span>
+        <span>|</span>
+        <span><strong>مستثنى من GPS:</strong> ${gpsExCount}</span>`;
+    }
+
+    if (!filtered.length) {
+      cont.innerHTML = '<p style="text-align:center; padding:20px; color:#666;">لا يوجد مستخدمون مطابقون للبحث.</p>';
+      return;
+    }
+
+    const secNames = window._APP_SECTION_NAMES || {};
+    const totalSectionsCount = Object.keys(secNames).length;
+
+    let html = `
+      <table class="results-table" style="font-size:0.86rem;">
+        <thead>
+          <tr>
+            <th>المستخدم</th>
+            <th>الدور (Role)</th>
+            <th>المشاريع المتاحة</th>
+            <th>الأقسام الظاهرة</th>
+            <th style="text-align:center;">GPS</th>
+            <th style="text-align:center;">التحكم</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+    filtered.forEach((u) => {
+      const origIdx = window._uaUsersList.findIndex((x) => x.username === u.username);
+
+      const isAllProj = u.projects.toUpperCase() === "ALL";
+      const projList = u.projects ? u.projects.split(",").map((s) => s.trim()).filter(Boolean) : [];
+      const projBadge = isAllProj
+        ? `<span class="badge bg-success">كل المشاريع (ALL)</span>`
+        : projList.length > 0
+          ? `<span style="font-weight:600; color:#1e293b;">${projList.slice(0, 3).join("، ")}${projList.length > 3 ? ` <small style="color:#0056b3;">(+${projList.length - 3})</small>` : ""}</span>`
+          : `<span class="badge bg-danger">بدون مشاريع</span>`;
+
+      const isAllSec = u.sections.toUpperCase() === "ALL";
+      const secList = u.sections ? u.sections.split(",").map((s) => s.trim()).filter(Boolean) : [];
+      const secBadge = isAllSec
+        ? `<span class="badge bg-success">كل الأقسام (ALL)</span>`
+        : `<span class="badge" style="background:#e2e8f0; color:#1e293b;">${secList.length} من ${totalSectionsCount || secList.length} قسم</span>`;
+
+      const gpsBadge = u.exemptGps
+        ? `<span class="badge" style="background:#fef3c7; color:#92400e;">مستثنى</span>`
+        : `<span class="badge" style="background:#dcfce7; color:#166534;">مطلوب</span>`;
+
+      const firstLoginTag = u.pendingFirstLogin
+        ? `<span class="badge" style="background:#fee2e2; color:#991b1b; font-size:0.7rem; margin-right:4px;">دخول أول (NEW)</span>` : "";
+
+      html += `
+        <tr>
+          <td>
+            <strong style="color:#1e293b;">${u.username}</strong>${firstLoginTag}
+            ${u.email ? `<div style="font-size:0.76rem; color:#64748b;">${u.email}</div>` : ""}
+          </td>
+          <td><span style="font-weight:600; color:#0056b3;">${u.role}</span></td>
+          <td style="max-width:240px;">${projBadge}</td>
+          <td>${secBadge}</td>
+          <td style="text-align:center;">${gpsBadge}</td>
+          <td style="text-align:center; white-space:nowrap;">
+            <button type="button" onclick="window.openEditUserAccessModal(${origIdx})"
+                    style="background:#c8102e!important; color:#fff!important; border:none!important; border-radius:6px!important; padding:6px 12px!important; font-size:0.8rem!important; font-weight:700; cursor:pointer;">
+              <i class="fas fa-sliders-h"></i> تعديل الصلاحيات
+            </button>
+          </td>
+        </tr>`;
+    });
+
+    html += "</tbody></table>";
+    cont.innerHTML = html;
+  };
+
+  window.switchUaModalTab = function (tab) {
+    const isSec = tab === "sections";
+    document.getElementById("ua-tab-sections").style.display = isSec ? "block" : "none";
+    document.getElementById("ua-tab-projects").style.display = isSec ? "none" : "block";
+    document.getElementById("ua-tab-sec-btn").style.background = isSec ? "#c8102e" : "#2c2a29";
+    document.getElementById("ua-tab-proj-btn").style.background = isSec ? "#2c2a29" : "#1d6f42";
+  };
+
+  window.openEditUserAccessModal = function (idx) {
+    const u = window._uaUsersList[idx];
+    if (!u) return;
+
+    document.getElementById("ua-ed-title").textContent = u.username;
+    document.getElementById("ua-ed-username").value = u.username;
+    document.getElementById("ua-ed-role").value = u.role || "";
+    document.getElementById("ua-ed-email").value = u.email || "";
+    document.getElementById("ua-ed-exempt-gps").checked = !!u.exemptGps;
+    document.getElementById("ua-ed-force-logout").checked = false;
+    document.getElementById("ua-ed-reset-pass").checked = false;
+
+    const secNames = window._APP_SECTION_NAMES || {};
+    const structure = window._APP_SIDEBAR_STRUCTURE || [];
+
+    // 1. بناء مربعات الأقسام مرتبة بنفس مجموعات السايد بار
+    const isAllSec = u.sections.toUpperCase() === "ALL";
+    const userSecSet = new Set(u.sections.split(",").map((s) => s.trim()).filter(Boolean));
+    document.getElementById("ua-ed-sec-all").checked = isAllSec;
+
+    const secGrid = document.getElementById("ua-ed-sections-grid");
+    const renderedIds = new Set();
+    let secHtml = "";
+
+    // الروابط الفردية (مثل Dashboard)
+    const singleLinks = structure.filter((x) => x.type === "link");
+    if (singleLinks.length) {
+      secHtml += `
+        <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px; background:#fff;">
+          <div style="font-weight:800; color:#2c2a29; border-bottom:1px solid #e2e8f0; padding-bottom:6px; margin-bottom:8px;">
+            <i class="fas fa-home" style="color:#c8102e;"></i> أقسام رئيسية
+          </div>
+          ${singleLinks.map((lnk) => {
+            renderedIds.add(lnk.id);
+            const checked = isAllSec || userSecSet.has(lnk.id);
+            return `
+              <label style="display:flex; align-items:center; gap:8px; margin-bottom:6px; cursor:pointer; font-size:0.86rem;">
+                <input type="checkbox" class="ua-sec-cb" value="${lnk.id}" ${checked ? "checked" : ""} onchange="window.updateUaSelectionCounters()" style="width:16px; height:16px; accent-color:#c8102e;" />
+                <span>${secNames[lnk.id] || lnk.id}</span>
+              </label>`;
+          }).join("")}
+        </div>`;
+    }
+
+    // المجموعات (مع Checkbox للمجموعة كلها)
+    structure.filter((x) => x.type === "group").forEach((grp, gIdx) => {
+      const children = grp.children || [];
+      children.forEach((cid) => renderedIds.add(cid));
+      const allGrpChecked = children.length > 0 && children.every((cid) => isAllSec || userSecSet.has(cid));
+
+      secHtml += `
+        <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px; background:#fff;">
+          <label style="display:flex; align-items:center; gap:8px; font-weight:800; color:#1e293b; border-bottom:1px solid #e2e8f0; padding-bottom:6px; margin-bottom:8px; cursor:pointer;">
+            <input type="checkbox" class="ua-grp-cb" data-grp="${gIdx}" ${allGrpChecked ? "checked" : ""} onchange="window.toggleUaGroup(${gIdx}, this.checked)" style="width:17px; height:17px; accent-color:#0056b3;" />
+            <span><i class="${grp.icon || "fas fa-folder"}" style="color:#c8102e;"></i> ${grp.title}</span>
+          </label>
+          ${children.map((cid) => {
+            const checked = isAllSec || userSecSet.has(cid);
+            return `
+              <label style="display:flex; align-items:center; gap:8px; margin-bottom:5px; cursor:pointer; font-size:0.84rem; padding-right:6px;">
+                <input type="checkbox" class="ua-sec-cb" data-grp="${gIdx}" value="${cid}" ${checked ? "checked" : ""} onchange="window.onUaSectionCbChange(${gIdx})" style="width:15px; height:15px; accent-color:#c8102e;" />
+                <span>${secNames[cid] || cid}</span>
+              </label>`;
+          }).join("")}
+        </div>`;
+    });
+
+    // أي أقسام إضافية في sectionNames غير موجودة في sidebarStructure
+    const orphans = Object.keys(secNames).filter((k) => !renderedIds.has(k));
+    if (orphans.length) {
+      secHtml += `
+        <div style="border:1px solid #cbd5e1; border-radius:8px; padding:10px; background:#fff;">
+          <div style="font-weight:800; border-bottom:1px solid #e2e8f0; padding-bottom:6px; margin-bottom:8px;">أقسام أخرى</div>
+          ${orphans.map((cid) => `
+            <label style="display:flex; align-items:center; gap:8px; margin-bottom:5px; cursor:pointer; font-size:0.84rem;">
+              <input type="checkbox" class="ua-sec-cb" value="${cid}" ${isAllSec || userSecSet.has(cid) ? "checked" : ""} onchange="window.updateUaSelectionCounters()" style="width:15px; height:15px; accent-color:#c8102e;" />
+              <span>${secNames[cid] || cid}</span>
+            </label>`).join("")}
+        </div>`;
+    }
+    secGrid.innerHTML = secHtml;
+
+    // 2. بناء مربعات المشاريع
+    const isAllProj = u.projects.toUpperCase() === "ALL";
+    const userProjSet = new Set(u.projects.split(",").map((s) => s.trim()).filter(Boolean));
+    document.getElementById("ua-ed-proj-all").checked = isAllProj;
+    const pSearch = document.getElementById("ua-ed-proj-search");
+    if (pSearch) pSearch.value = "";
+
+    // دمج مشاريع ConfigData + أي مشروع قديم لدى المستخدم حتى لا يضيع
+    const mergedProjs = [...new Set([...window._uaAllProjects, ...(isAllProj ? [] : [...userProjSet])])].filter(Boolean);
+    const projGrid = document.getElementById("ua-ed-projects-grid");
+    projGrid.innerHTML = mergedProjs.map((p) => {
+      const checked = isAllProj || userProjSet.has(p);
+      return `
+        <label class="ua-proj-item" data-name="${p.toLowerCase()}" style="display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:6px; background:#fff; cursor:pointer; font-size:0.86rem;">
+          <input type="checkbox" class="ua-proj-cb" value="${p.replace(/"/g, "&quot;")}" ${checked ? "checked" : ""} onchange="window.onUaProjectCbChange()" style="width:16px; height:16px; accent-color:#1d6f42;" />
+          <span style="font-weight:600;">${p}</span>
+        </label>`;
+    }).join("");
+
+    window.toggleUaAllSections(isAllSec, true);
+    window.toggleUaAllProjects(isAllProj, true);
+    window.switchUaModalTab("sections");
+    document.getElementById("ua-edit-modal").style.display = "block";
+  };
+
+  window.toggleUaAllSections = function (isAll, keepExistingIfFalse) {
+    const cbs = document.querySelectorAll(".ua-sec-cb, .ua-grp-cb");
+    cbs.forEach((cb) => {
+      if (isAll) cb.checked = true;
+      else if (!keepExistingIfFalse) cb.checked = false;
+      cb.disabled = isAll;
+    });
+    window.updateUaSelectionCounters();
+  };
+
+  window.toggleUaGroup = function (gIdx, checked) {
+    document.querySelectorAll(`.ua-sec-cb[data-grp="${gIdx}"]`).forEach((cb) => {
+      cb.checked = checked;
+    });
+    window.updateUaSelectionCounters();
+  };
+
+  window.onUaSectionCbChange = function (gIdx) {
+    const children = [...document.querySelectorAll(`.ua-sec-cb[data-grp="${gIdx}"]`)];
+    const grpCb = document.querySelector(`.ua-grp-cb[data-grp="${gIdx}"]`);
+    if (grpCb) grpCb.checked = children.length > 0 && children.every((c) => c.checked);
+    window.updateUaSelectionCounters();
+  };
+
+  window.applyUaSectionPreset = function (presetKey) {
+    const allCb = document.getElementById("ua-ed-sec-all");
+    if (allCb) allCb.checked = false;
+    window.toggleUaAllSections(false, false);
+
+    const list = PRESETS[presetKey] || [];
+    const set = new Set(list);
+    document.querySelectorAll(".ua-sec-cb").forEach((cb) => {
+      cb.checked = set.has(cb.value);
+    });
+    document.querySelectorAll(".ua-grp-cb").forEach((gCb) => {
+      const gIdx = gCb.dataset.grp;
+      const children = [...document.querySelectorAll(`.ua-sec-cb[data-grp="${gIdx}"]`)];
+      gCb.checked = children.length > 0 && children.every((c) => c.checked);
+    });
+    window.updateUaSelectionCounters();
+  };
+
+  window.toggleUaAllProjects = function (isAll, keepExistingIfFalse) {
+    document.querySelectorAll(".ua-proj-cb").forEach((cb) => {
+      if (isAll) cb.checked = true;
+      else if (!keepExistingIfFalse) cb.checked = false;
+      cb.disabled = isAll;
+    });
+    window.updateUaSelectionCounters();
+  };
+
+  window.clearUaProjectsSelection = function () {
+    const allCb = document.getElementById("ua-ed-proj-all");
+    if (allCb) allCb.checked = false;
+    window.toggleUaAllProjects(false, false);
+  };
+
+  window.onUaProjectCbChange = function () {
+    window.updateUaSelectionCounters();
+  };
+
+  window.filterUaProjCheckboxes = function () {
+    const q = (document.getElementById("ua-ed-proj-search")?.value || "").toLowerCase().trim();
+    document.querySelectorAll(".ua-proj-item").forEach((el) => {
+      el.style.display = (!q || el.dataset.name.includes(q)) ? "flex" : "none";
+    });
+  };
+
+  window.updateUaSelectionCounters = function () {
+    const isAllSec = document.getElementById("ua-ed-sec-all")?.checked;
+    const secCnt = isAllSec ? "ALL" : document.querySelectorAll(".ua-sec-cb:checked").length;
+    const secSpan = document.getElementById("ua-ed-sec-count");
+    if (secSpan) secSpan.textContent = secCnt;
+
+    const isAllProj = document.getElementById("ua-ed-proj-all")?.checked;
+    const projCnt = isAllProj ? "ALL" : document.querySelectorAll(".ua-proj-cb:checked").length;
+    const projSpan = document.getElementById("ua-ed-proj-count");
+    if (projSpan) projSpan.textContent = projCnt;
+  };
+
+  window.saveUserAccessChanges = async function () {
+    const username = document.getElementById("ua-ed-username").value;
+    const isAllSec = document.getElementById("ua-ed-sec-all").checked;
+    const isAllProj = document.getElementById("ua-ed-proj-all").checked;
+
+    const sectionsVal = isAllSec
+      ? "ALL"
+      : [...document.querySelectorAll(".ua-sec-cb:checked")].map((c) => c.value).join(", ");
+    const projectsVal = isAllProj
+      ? "ALL"
+      : [...document.querySelectorAll(".ua-proj-cb:checked")].map((c) => c.value).join(", ");
+
+    const userData = {
+      username,
+      role: document.getElementById("ua-ed-role").value.trim(),
+      email: document.getElementById("ua-ed-email").value.trim(),
+      sections: sectionsVal,
+      projects: projectsVal,
+      exemptGps: document.getElementById("ua-ed-exempt-gps").checked,
+      forceLogout: document.getElementById("ua-ed-force-logout").checked,
+      resetPassword: document.getElementById("ua-ed-reset-pass").checked
+    };
+
+    const btn = document.getElementById("ua-ed-save-btn");
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الحفظ...';
+    window.showLoader("جاري حفظ صلاحيات المستخدم...");
+
+    try {
+      const res = await window.callApi("updateUserAccessAdmin", { userData }, true);
+      if (res.status !== "success") throw new Error(res.message);
+
+      document.getElementById("ua-edit-modal").style.display = "none";
+      await window.initUsersAccessAdminPage();
+      window.hideLoader();
+      alert(res.message);
+    } catch (e) {
+      window.hideLoader();
+      alert("❌ " + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  };
+
+  // --- إنشاء مستخدم جديد ---
+  window.openCreateUserModal = function () {
+    document.getElementById("ua-new-username").value = "";
+    document.getElementById("ua-new-email").value = "";
+    document.getElementById("ua-new-role").value = "HSE Supervisor";
+    document.getElementById("ua-new-preset").value = "supervisor";
+    document.getElementById("ua-new-exempt-gps").checked = false;
+    document.getElementById("ua-create-modal").style.display = "block";
+  };
+
+  window.submitCreateNewUser = async function () {
+    const username = document.getElementById("ua-new-username").value.trim();
+    const role = document.getElementById("ua-new-role").value.trim();
+    const email = document.getElementById("ua-new-email").value.trim();
+    const preset = document.getElementById("ua-new-preset").value;
+    const exemptGps = document.getElementById("ua-new-exempt-gps").checked;
+
+    if (!username || !role) {
+      alert("يرجى إدخال اسم المستخدم والوظيفة.");
+      return;
+    }
+
+    let sections = "Dashboard";
+    if (preset === "all") sections = "ALL";
+    else if (PRESETS[preset]) sections = PRESETS[preset].join(", ");
+
+    const btn = document.getElementById("ua-new-save-btn");
+    btn.disabled = true;
+    window.showLoader("جاري إنشاء الحساب...");
+    try {
+      const res = await window.callApi("createUserAccessAdmin", {
+        userData: { username, email, role, sections, projects: preset === "all" ? "ALL" : "", exemptGps }
+      }, true);
+      if (res.status !== "success") throw new Error(res.message);
+
+      document.getElementById("ua-create-modal").style.display = "none";
+      await window.initUsersAccessAdminPage();
+      window.hideLoader();
+      alert(res.message);
+    } catch (e) {
+      window.hideLoader();
+      alert("❌ " + e.message);
+    } finally {
+      btn.disabled = false;
     }
   };
 })();
